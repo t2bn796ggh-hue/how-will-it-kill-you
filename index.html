@@ -251,7 +251,7 @@
     // 1. PASTE YOUR PUBLISHED GOOGLE SHEET CSV URL BETWEEN THE QUOTES BELOW:
     //    (File -> Share -> Publish to web -> Choose tab -> CSV -> Publish)
     // =========================================================================
-    const SHEET_CSV_URL = "";
+    const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRLjSZwIKM8OKhEzH3eUsudvhdEnZKSxEuGQrAjy7foeSUEceT6U4CmYyClwkcip16AQPRM-HYWx466/pub?gid=0&single=true&output=csv";
 
     // Starter fallback cards (used until you paste your Google Sheet link)
     const STARTER_CARDS = [
@@ -345,7 +345,7 @@
     function shuffle(arr) {
       const copy = [...arr];
       for (let i = copy.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
+         j = Math.floor(Math.random() * (i + 1));
         [copy[i], copy[j]] = [copy[j], copy[i]];
       }
       return copy;
