@@ -215,16 +215,7 @@
     <div id="status" class="status">Using starter deck (paste your Google Sheet CSV link in the file to go live).</div>
   </header>
 
-  <div class="deck-grid" id="deckGrid">
-    <button class="deck-btn active" data-deck="Scenario">Scenario</button>
-    <button class="deck-btn" data-deck="Cause">Cause</button>
-    <button class="deck-btn" data-deck="Darwin Award">Darwin Award</button>
-    <button class="deck-btn" data-deck="Bergh Award">Bergh Award</button>
-    <button class="deck-btn" data-deck="Fantastical Deaths">Fantastical Deaths</button>
-    <button class="deck-btn" data-deck="Stats">Stats</button>
-    <button class="deck-btn" data-deck="Famous Deaths">Famous Deaths</button>
-    <button class="deck-btn" data-deck="Poison or Snack?">Poison or Snack?</button>
-  </div>
+  <div class="deck-grid" id="deckGrid"></div>
 
   <main class="card" id="card">
     <div>
@@ -246,32 +237,29 @@
     No login required · Refreshes automatically from your Google Sheet
   </footer>
 
-  <script>
+<script>
     // =========================================================================
-    // 1. PASTE YOUR PUBLISHED GOOGLE SHEET CSV URL BETWEEN THE QUOTES BELOW:
-    //    (File -> Share -> Publish to web -> Choose tab -> CSV -> Publish)
+    // 1. KEEP YOUR EXISTING PUBLISHED GOOGLE SHEET CSV URL BELOW:
     // =========================================================================
     const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRLjSZwIKM8OKhEzH3eUsudvhdEnZKSxEuGQrAjy7foeSUEceT6U4CmYyClwkcip16AQPRM-HYWx466/pub?gid=0&single=true&output=csv";
 
-    // Starter fallback cards (used until you paste your Google Sheet link)
+    // Starter fallback cards (only used if the Google Sheet cannot load)
     const STARTER_CARDS = [
       { deck: "Scenario", title: "An Overly Confident Pelican", prompt: "It wants your bagel. It does not respect personal boundaries.", answer: "" },
-      { deck: "Scenario", title: "A Wobbly IKEA Bookshelf", prompt: "You had three leftover screws and said, 'Probably fine.'", answer: "" },
       { deck: "Cause", title: "Wearing Wet Socks", prompt: "Combine this complication with the current Scenario.", answer: "" },
-      { deck: "Cause", title: "After Saying 'Watch This'", prompt: "Combine this complication with the current Scenario.", answer: "" },
       { deck: "Darwin Award", title: "The Lawn Chair Pilot", prompt: "Tied dozens of weather balloons to a lawn chair to fly over Los Angeles.", answer: "Survived! Drifted to ~16,000 ft, shot some balloons with a BB gun to descend, and was fined $1,500." },
       { deck: "Bergh Award", title: "The Over-Polite Standoff", prompt: "Two people refuse to go through a doorway first until the building's sprinkler system activates.", answer: "Classic cautionary tale of fatal politeness." },
       { deck: "Fantastical Deaths", title: "Dropped Anvil", prompt: "Classic cartoon physics suddenly apply for 10 seconds. Pitch how it gets you.", answer: "" },
       { deck: "Stats", title: "Vending Machines vs. Sharks", prompt: "Which causes more accidental deaths worldwide in a typical year?", answer: "Vending machines typically cause more deaths (people tipping them over) than sharks." },
       { deck: "Famous Deaths", title: "Aeschylus (Greek Playwright)", prompt: "Legend says an unusual airborne object ended his life.", answer: "An eagle reportedly dropped a tortoise on his bald head, mistaking it for a rock." },
-      { deck: "Poison or Snack?", title: "Pokeweed Berries", prompt: "Deep purple, glossy berries found along roadsides in late summer. Poison or Snack?", answer: "POISON — raw berries and roots are toxic to humans." },
-      { deck: "Poison or Snack?", title: "Serviceberries (Juneberries)", prompt: "Reddish-purple berries that look like mini blueberries and ripen in June. Poison or Snack?", answer: "SNACK — sweet, edible, and taste a bit like almond-flavored blueberries." }
+      { deck: "Poison or Snack?", title: "Pokeweed Berries", prompt: "Deep purple, glossy berries found along roadsides in late summer. Poison or Snack?", answer: "POISON — raw berries and roots are toxic to humans." }
     ];
 
     let allCards = [...STARTER_CARDS];
-    let currentDeck = "Scenario";
+    let currentDeck = "";
     let deckPool = [];
 
+    const deckGridEl = document.getElementById("deckGrid");
     const statusEl = document.getElementById("status");
     const cardDeckEl = document.getElementById("cardDeck");
     const cardTitleEl = document.getElementById("cardTitle");
@@ -316,8 +304,46 @@
       return rows;
     }
 
+    // Automatically build one button per unique Deck name in the sheet
+    function renderDeckButtons() {
+      const uniqueDecks = [];
+      const seen = new Set();
+
+      allCards.forEach(c => {
+        const name = (c.deck || "").trim();
+        if (name && !seen.has(name.toLowerCase())) {
+          seen.add(name.toLowerCase());
+          uniqueDecks.push(name);
+        }
+      });
+
+      if (!currentDeck || !seen.has(currentDeck.toLowerCase())) {
+        currentDeck = uniqueDecks[0] || "";
+      }
+
+      deckGridEl.innerHTML = "";
+      uniqueDecks.forEach(deckName => {
+        const btn = document.createElement("button");
+        btn.className = "deck-btn" + (deckName.toLowerCase() === currentDeck.toLowerCase() ? " active" : "");
+        btn.dataset.deck = deckName;
+        btn.textContent = deckName;
+
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".deck-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          currentDeck = deckName;
+          resetPool();
+          drawCard();
+        });
+
+        deckGridEl.appendChild(btn);
+      });
+
+      cardDeckEl.textContent = currentDeck || "Deck";
+    }
+
     async function loadLiveSheet() {
-      if (!SHEET_CSV_URL.trim()) return;
+      if (!SHEET_CSV_URL.trim() || SHEET_CSV_URL === "PASTE_YOUR_EXISTING_CSV_URL_HERE") return;
       try {
         const res = await fetch(SHEET_CSV_URL + (SHEET_CSV_URL.includes("?") ? "&" : "?") + "t=" + Date.now());
         if (!res.ok) throw new Error("Network error");
@@ -335,6 +361,7 @@
         if (parsed.length > 0) {
           allCards = parsed;
           statusEl.textContent = `Live deck loaded (${allCards.length} cards from Google Sheet).`;
+          renderDeckButtons();
           resetPool();
         }
       } catch (err) {
@@ -345,7 +372,7 @@
     function shuffle(arr) {
       const copy = [...arr];
       for (let i = copy.length - 1; i > 0; i--) {
-         j = Math.floor(Math.random() * (i + 1));
+        const j = Math.floor(Math.random() * (i + 1));
         [copy[i], copy[j]] = [copy[j], copy[i]];
       }
       return copy;
@@ -392,17 +419,6 @@
       updateCounter();
     }
 
-    // Event listeners
-    document.querySelectorAll(".deck-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".deck-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        currentDeck = btn.dataset.deck;
-        resetPool();
-        drawCard();
-      });
-    });
-
     drawBtn.addEventListener("click", drawCard);
 
     revealBtn.addEventListener("click", () => {
@@ -410,8 +426,10 @@
     });
 
     // Init
+    renderDeckButtons();
     resetPool();
     loadLiveSheet();
   </script>
+    
 </body>
 </html>
