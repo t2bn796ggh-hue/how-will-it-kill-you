@@ -202,6 +202,19 @@
     .deck-btn[data-deck="Bergh Award"].active { border-color: var(--danger); color: var(--danger); background: rgba(239,68,68,0.12); }
     .deck-btn[data-deck="Fantastical Deaths"].active { border-color: var(--purple); color: var(--purple); background: rgba(168,85,247,0.12); }
     .deck-btn[data-deck="Famous Deaths"].active { border-color: var(--blue); color: var(--blue); background: rgba(59,130,246,0.12); }
+
+  .card-image {
+      width: 100%;
+      max-height: 240px;
+      object-fit: cover;
+      border-radius: 10px;
+      margin-bottom: 14px;
+      display: none;
+    }
+
+    .card-image.visible {
+      display: block;
+    }
   </style>
 </head>
 <body>
@@ -221,6 +234,7 @@
     <div>
       <span class="card-badge" id="cardDeck">Scenario</span>
       <h2 class="card-title" id="cardTitle">Tap "Draw Card"</h2>
+      <img id="cardImage" class="card-image" alt="Card clue image" />
       <p class="card-prompt" id="cardPrompt">Pick any deck above to draw a randomized card straight from the live spreadsheet.</p>
     </div>
     <div class="answer-box" id="answerBox"></div>
@@ -264,6 +278,7 @@
     const cardDeckEl = document.getElementById("cardDeck");
     const cardTitleEl = document.getElementById("cardTitle");
     const cardPromptEl = document.getElementById("cardPrompt");
+    const cardImageEl = document.getElementById("cardImage");
     const answerBoxEl = document.getElementById("answerBox");
     const revealBtn = document.getElementById("revealBtn");
     const drawBtn = document.getElementById("drawBtn");
@@ -355,7 +370,8 @@
           deck: r[0] || "Scenario",
           title: r[1] || "Untitled Card",
           prompt: r[2] || "",
-          answer: r[3] || ""
+          answer: r[3] || "",
+          image: r[4] || ""
         })).filter(c => c.title || c.prompt);
 
         if (parsed.length > 0) {
@@ -407,6 +423,14 @@
       cardDeckEl.textContent = card.deck;
       cardTitleEl.textContent = card.title;
       cardPromptEl.textContent = card.prompt;
+
+      if (card.image) {
+        cardImageEl.src = card.image;
+        cardImageEl.classList.add("visible");
+      } else {
+        cardImageEl.src = "";
+        cardImageEl.classList.remove("visible");
+      }
 
       answerBoxEl.classList.remove("visible");
       if (card.answer) {
