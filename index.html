@@ -572,21 +572,39 @@
       if (audioCtx.state === "suspended") audioCtx.resume();
     }
 
-    function playDing() {
+function playDing() {
       if (!soundEnabled) return;
       initAudio();
       const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(1046.5, now); // High C6 bell tone
-      osc.frequency.exponentialRampToValueAtTime(1318.5, now + 0.06); // Slight ring up to E6
-      gain.gain.setValueAtTime(0.35, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + 0.65);
+      const duration = 0.45;
+
+      // Layer two slightly detuned low sawtooth/square waves for a classic game-show buzz
+      [
+        { type: "sawtooth", freq: 110 },
+        { type: "square", freq: 114 }
+      ].forEach(({ type, freq }) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const filter = audioCtx.createBiquadFilter();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        // Soft low-pass filter so it sounds punchy instead of harsh
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(900, now);
+
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.setValueAtTime(0.18, now + duration - 0.06);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc.start(now);
+        osc.stop(now + duration);
+      });
     }
 
     function playRevealChime() {
