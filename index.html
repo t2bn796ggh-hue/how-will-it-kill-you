@@ -15,6 +15,7 @@
       --accent-hover: #dc2626;
       --secondary: #3b82f6;
       --success: #10b981;
+      --warn: #f59e0b;
       --badge: #334155;
     }
 
@@ -28,12 +29,12 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 16px;
+      padding: 16px 16px 36px;
     }
 
     .container {
       width: 100%;
-      max-width: 520px;
+      max-width: 540px;
       display: flex;
       flex-direction: column;
       gap: 14px;
@@ -41,7 +42,7 @@
 
     header {
       text-align: center;
-      padding: 8px 0 4px;
+      padding: 6px 0 2px;
     }
 
     header h1 {
@@ -81,6 +82,107 @@
       min-height: 1.2em;
     }
 
+    /* Join Box (Player) */
+    .join-box {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .join-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .join-input {
+      flex: 1;
+      background: #0f172a;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    .join-input:focus { border-color: var(--secondary); }
+
+    .join-btn {
+      background: var(--secondary);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    .player-badge {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      color: var(--muted);
+      background: rgba(59, 130, 246, 0.1);
+      border: 1px solid rgba(59, 130, 246, 0.25);
+      border-radius: 10px;
+      padding: 8px 12px;
+    }
+
+    .player-badge strong { color: #93c5fd; }
+
+    /* Buzzer Banner & Button */
+    .buzzer-banner {
+      background: rgba(245, 158, 11, 0.18);
+      border: 2px solid rgba(245, 158, 11, 0.65);
+      color: #fde68a;
+      border-radius: 14px;
+      padding: 12px 14px;
+      text-align: center;
+      font-weight: 800;
+      font-size: 1.05rem;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      animation: pulseBorder 1.5s ease-in-out infinite;
+    }
+
+    @keyframes pulseBorder {
+      0%, 100% { border-color: rgba(245, 158, 11, 0.65); }
+      50% { border-color: rgba(239, 68, 68, 0.95); }
+    }
+
+    .buzz-btn {
+      width: 100%;
+      border: none;
+      border-radius: 16px;
+      padding: 20px;
+      font-size: 1.35rem;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: var(--accent);
+      color: #fff;
+      cursor: pointer;
+      box-shadow: 0 8px 22px rgba(239, 68, 68, 0.35);
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+
+    .buzz-btn:active { transform: scale(0.97); }
+    .buzz-btn:disabled {
+      background: #334155;
+      color: #94a3b8;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    /* Deck Selector */
     .deck-bar {
       display: flex;
       flex-wrap: wrap;
@@ -96,457 +198,4 @@
       border-radius: 10px;
       font-size: 0.85rem;
       font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .deck-btn:hover { border-color: #64748b; }
-
-    .deck-btn.active {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-    }
-
-    .card {
-      background: var(--card);
-      border: 1px solid var(--card-border);
-      border-radius: 18px;
-      padding: 20px;
-      min-height: 260px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
-    }
-
-    .card-meta {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 0.78rem;
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      font-weight: 700;
-    }
-
-    .card-title {
-      font-size: 1.25rem;
-      font-weight: 700;
-      line-height: 1.3;
-      color: #fff;
-    }
-
-    .card-image {
-      width: 100%;
-      max-height: 280px;
-      object-fit: contain;
-      border-radius: 12px;
-      background: #0b1220;
-      border: 1px solid var(--card-border);
-    }
-
-    .card-prompt {
-      font-size: 1.05rem;
-      line-height: 1.5;
-      color: #e2e8f0;
-    }
-
-    .answer-box {
-      margin-top: 8px;
-      padding: 14px;
-      border-radius: 12px;
-      background: rgba(16, 185, 129, 0.12);
-      border: 1px solid rgba(16, 185, 129, 0.45);
-      color: #a7f3d0;
-      font-size: 1rem;
-      line-height: 1.45;
-      display: none;
-    }
-
-    .answer-box.visible { display: block; }
-
-    .answer-label {
-      display: block;
-      font-size: 0.72rem;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      font-weight: 800;
-      color: #34d399;
-      margin-bottom: 4px;
-    }
-
-    .controls {
-      display: flex;
-      gap: 10px;
-    }
-
-    .action-btn {
-      flex: 1;
-      border: none;
-      border-radius: 12px;
-      padding: 14px 16px;
-      font-size: 1rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: transform 0.08s ease, opacity 0.15s ease;
-    }
-
-    .action-btn:active { transform: scale(0.98); }
-    .action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-
-    #drawBtn { background: var(--accent); color: #fff; }
-    #revealBtn { background: var(--success); color: #052e16; }
-
-    .sub-controls {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 0.8rem;
-      color: var(--muted);
-    }
-
-    .link-btn {
-      background: none;
-      border: none;
-      color: #93c5fd;
-      cursor: pointer;
-      font-size: 0.8rem;
-      text-decoration: underline;
-    }
-
-    .waiting-msg {
-      text-align: center;
-      color: var(--muted);
-      padding: 40px 12px;
-      font-size: 1rem;
-      line-height: 1.5;
-    }
-
-    .hidden { display: none !important; }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <header>
-      <h1>How Will It Kill You?</h1>
-      <div id="modePill" class="mode-pill">Loading...</div>
-    </header>
-
-    <div id="statusBar" class="status-bar">Loading card database...</div>
-
-    <!-- Game Master only: Deck Buttons -->
-    <div id="deckBar" class="deck-bar hidden"></div>
-
-    <!-- Shared Card Display -->
-    <main class="card">
-      <div class="card-meta">
-        <span id="cardDeck">—</span>
-        <span id="cardCounter"></span>
-      </div>
-      <div id="cardTitle" class="card-title"></div>
-      <img id="cardImage" class="card-image hidden" alt="Card clue" />
-      <div id="cardPrompt" class="card-prompt waiting-msg">Waiting for the Game Master to draw the first card...</div>
-      <div id="answerBox" class="answer-box">
-        <span class="answer-label">Answer</span>
-        <span id="answerText"></span>
-      </div>
-    </main>
-
-    <!-- Game Master only: Controls -->
-    <div id="gmControls" class="controls hidden">
-      <button id="drawBtn" class="action-btn" disabled>Draw Card</button>
-      <button id="revealBtn" class="action-btn" disabled>Reveal Answer</button>
-    </div>
-
-    <div id="gmSubControls" class="sub-controls hidden">
-      <span id="poolInfo"></span>
-      <button id="resetDeckBtn" class="link-btn">Reshuffle Current Deck</button>
-    </div>
-  </div>
-
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
-    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-database.js";
-
-    // Your Firebase Configuration
-    const firebaseConfig = {
-      apiKey: "AIzaSyAwflZ0_sAKT_LmHdW8xBPgN9KW_R-NhcI",
-      authDomain: "how-will-it-kill-you.firebaseapp.com",
-      databaseURL: "https://how-will-it-kill-you-default-rtdb.firebaseio.com",
-      projectId: "how-will-it-kill-you",
-      storageBucket: "how-will-it-kill-you.firebasestorage.app",
-      messagingSenderId: "873476288401",
-      appId: "1:873476288401:web:5edf57191454f3c61cb430",
-      measurementId: "G-36CM91NP45"
-    };
-
-    const app = initializeApp(firebaseConfig);
-    const db = getDatabase(app);
-    const liveRef = ref(db, "liveState");
-
-    // Your Google Sheet published CSV endpoint
-    const SHEET_ID = "1UaUWV1o5ZEoXI_vzAuJePzTCqWggWsd1-gDdb6VbRaA";
-    const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=All%20Cards`;
-
-    // Detect Game Master Mode via ?mode=gm
-    const isGameMaster = new URLSearchParams(window.location.search).get("mode") === "gm";
-
-    // DOM Elements
-    const modePillEl = document.getElementById("modePill");
-    const statusBarEl = document.getElementById("statusBar");
-    const deckBarEl = document.getElementById("deckBar");
-    const cardDeckEl = document.getElementById("cardDeck");
-    const cardCounterEl = document.getElementById("cardCounter");
-    const cardTitleEl = document.getElementById("cardTitle");
-    const cardImageEl = document.getElementById("cardImage");
-    const cardPromptEl = document.getElementById("cardPrompt");
-    const answerBoxEl = document.getElementById("answerBox");
-    const answerTextEl = document.getElementById("answerText");
-    const gmControlsEl = document.getElementById("gmControls");
-    const gmSubControlsEl = document.getElementById("gmSubControls");
-    const drawBtn = document.getElementById("drawBtn");
-    const revealBtn = document.getElementById("revealBtn");
-    const poolInfoEl = document.getElementById("poolInfo");
-    const resetDeckBtn = document.getElementById("resetDeckBtn");
-
-    // Configure UI for GM vs Participant
-    if (isGameMaster) {
-      modePillEl.textContent = "Game Master Mode";
-      modePillEl.classList.add("gm");
-      deckBarEl.classList.remove("hidden");
-      gmControlsEl.classList.remove("hidden");
-      gmSubControlsEl.classList.remove("hidden");
-    } else {
-      modePillEl.textContent = "Player View — Live Sync";
-      modePillEl.classList.add("player");
-    }
-
-    // State
-    let allCards = [];
-    let decks = [];
-    let selectedDeck = null;
-    let deckPools = {}; // Per-deck non-repeating pools
-    let currentState = { cardIndex: -1, deck: "", revealed: false };
-
-    // CSV Parser (handles commas & quotes inside cells)
-    function parseCSV(text) {
-      const rows = [];
-      let row = [];
-      let cell = "";
-      let inQuotes = false;
-
-      for (let i = 0; i < text.length; i++) {
-        const ch = text[i];
-        const next = text[i + 1];
-        if (ch === '"' && inQuotes && next === '"') {
-          cell += '"';
-          i++;
-        } else if (ch === '"') {
-          inQuotes = !inQuotes;
-        } else if (ch === "," && !inQuotes) {
-          row.push(cell);
-          cell = "";
-        } else if ((ch === "\n" || ch === "\r") && !inQuotes) {
-          if (ch === "\r" && next === "\n") i++;
-          row.push(cell);
-          rows.push(row);
-          row = [];
-          cell = "";
-        } else {
-          cell += ch;
-        }
-      }
-      if (cell.length > 0 || row.length > 0) {
-        row.push(cell);
-        rows.push(row);
-      }
-      return rows;
-    }
-
-    function shuffle(arr) {
-      for (let i = arr.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [arr[i], arr[j]] = [arr[j], arr[i]];
-      }
-      return arr;
-    }
-
-    function refillPool(deckName) {
-      const indices = [];
-      allCards.forEach((c, idx) => {
-        if (deckName === "All Decks" || c.deck === deckName) {
-          indices.push(idx);
-        }
-      });
-      deckPools[deckName] = shuffle(indices);
-    }
-
-    function updatePoolInfo() {
-      if (!isGameMaster || !selectedDeck) return;
-      const remaining = (deckPools[selectedDeck] || []).length;
-      const total = selectedDeck === "All Decks"
-        ? allCards.length
-        : allCards.filter(c => c.deck === selectedDeck).length;
-      poolInfoEl.textContent = `${selectedDeck}: ${remaining} of ${total} left before reshuffle`;
-    }
-
-    function renderDeckButtons() {
-      if (!isGameMaster) return;
-      deckBarEl.innerHTML = "";
-      ["All Decks", ...decks].forEach(deckName => {
-        const btn = document.createElement("button");
-        btn.className = "deck-btn" + (deckName === selectedDeck ? " active" : "");
-        btn.textContent = deckName;
-        btn.addEventListener("click", () => {
-          selectedDeck = deckName;
-          if (!deckPools[selectedDeck] || deckPools[selectedDeck].length === 0) {
-            refillPool(selectedDeck);
-          }
-          document.querySelectorAll(".deck-btn").forEach(b => b.classList.remove("active"));
-          btn.classList.add("active");
-          updatePoolInfo();
-        });
-        deckBarEl.appendChild(btn);
-      });
-    }
-
-    function renderState(state) {
-      if (!state || state.cardIndex === undefined || state.cardIndex < 0 || !allCards[state.cardIndex]) {
-        cardDeckEl.textContent = "—";
-        cardCounterEl.textContent = "";
-        cardTitleEl.textContent = "";
-        cardImageEl.classList.add("hidden");
-        cardPromptEl.textContent = isGameMaster
-          ? "Pick a deck above and tap Draw Card to start."
-          : "Waiting for the Game Master to draw the first card...";
-        cardPromptEl.classList.add("waiting-msg");
-        answerBoxEl.classList.remove("visible");
-        answerTextEl.textContent = "";
-        if (isGameMaster) revealBtn.disabled = true;
-        return;
-      }
-
-      const card = allCards[state.cardIndex];
-      cardPromptEl.classList.remove("waiting-msg");
-      cardDeckEl.textContent = card.deck || "Card";
-      cardCounterEl.textContent = `#${state.cardIndex + 1}`;
-      cardTitleEl.textContent = card.title || "";
-      cardPromptEl.textContent = card.prompt || "";
-
-      if (card.imageUrl) {
-        cardImageEl.src = card.imageUrl;
-        cardImageEl.classList.remove("hidden");
-      } else {
-        cardImageEl.src = "";
-        cardImageEl.classList.add("hidden");
-      }
-
-      // Show answer only when revealed (or let GM see it if they tap Reveal)
-      if (state.revealed && card.answer) {
-        answerTextEl.textContent = card.answer;
-        answerBoxEl.classList.add("visible");
-        if (isGameMaster) {
-          revealBtn.textContent = "Hide Answer";
-          revealBtn.disabled = false;
-        }
-      } else {
-        answerBoxEl.classList.remove("visible");
-        answerTextEl.textContent = "";
-        if (isGameMaster) {
-          revealBtn.textContent = "Reveal Answer";
-          revealBtn.disabled = !card.answer;
-        }
-      }
-    }
-
-    // Game Master Actions
-    if (isGameMaster) {
-      drawBtn.addEventListener("click", () => {
-        if (!selectedDeck) return;
-        if (!deckPools[selectedDeck] || deckPools[selectedDeck].length === 0) {
-          refillPool(selectedDeck);
-        }
-        const nextIndex = deckPools[selectedDeck].pop();
-        updatePoolInfo();
-        const newState = {
-          cardIndex: nextIndex,
-          deck: allCards[nextIndex].deck,
-          revealed: false,
-          updatedAt: Date.now()
-        };
-        set(liveRef, newState).catch(err => {
-          statusBarEl.textContent = "Firebase write error: " + err.message;
-        });
-      });
-
-      revealBtn.addEventListener("click", () => {
-        if (currentState.cardIndex < 0) return;
-        const newState = {
-          ...currentState,
-          revealed: !currentState.revealed,
-          updatedAt: Date.now()
-        };
-        set(liveRef, newState).catch(err => {
-          statusBarEl.textContent = "Firebase write error: " + err.message;
-        });
-      });
-
-      resetDeckBtn.addEventListener("click", () => {
-        if (!selectedDeck) return;
-        refillPool(selectedDeck);
-        updatePoolInfo();
-        statusBarEl.textContent = `Reshuffled "${selectedDeck}"!`;
-      });
-    }
-
-    // Load Sheet Data & Start Live Listener
-    async function init() {
-      try {
-        const res = await fetch(CSV_URL);
-        if (!res.ok) throw new Error("Could not load Google Sheet CSV");
-        const csvText = await res.text();
-        const rows = parseCSV(csvText);
-
-        // Skip header row (index 0)
-        allCards = rows.slice(1)
-          .filter(r => r[0] && (r[1] || r[2]))
-          .map(r => ({
-            deck: (r[0] || "").trim(),
-            title: (r[1] || "").trim(),
-            prompt: (r[2] || "").trim(),
-            answer: (r[3] || "").trim(),
-            imageUrl: (r[4] || "").trim()
-          }));
-
-        decks = [...new Set(allCards.map(c => c.deck))];
-        selectedDeck = "All Decks";
-        refillPool(selectedDeck);
-
-        statusBarEl.textContent = `Loaded ${allCards.length} cards across ${decks.length} decks`;
-        renderDeckButtons();
-        updatePoolInfo();
-        if (isGameMaster) drawBtn.disabled = false;
-
-        // Listen to Firebase Realtime Database for live sync
-        onValue(liveRef, (snapshot) => {
-          const val = snapshot.val();
-          if (val) {
-            currentState = val;
-            renderState(currentState);
-          } else {
-            renderState(null);
-          }
-        }, (error) => {
-          statusBarEl.textContent = "Firebase sync error: " + error.message;
-        });
-      } catch (err) {
-        statusBarEl.textContent = "Error loading cards: " + err.message;
-      }
-    }
-
-    init();
-  </script>
-</body>
-</html>
+      cursor:
