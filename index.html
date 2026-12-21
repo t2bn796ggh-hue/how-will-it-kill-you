@@ -128,19 +128,6 @@
       line-height: 1.25;
     }
 
-    .card-image {
-      width: 100%;
-      max-height: 240px;
-      object-fit: cover;
-      border-radius: 10px;
-      margin-bottom: 14px;
-      display: none;
-    }
-
-    .card-image.visible {
-      display: block;
-    }
-
     .card-prompt {
       font-size: 1.02rem;
       line-height: 1.45;
@@ -215,6 +202,19 @@
     .deck-btn[data-deck="Bergh Award"].active { border-color: var(--danger); color: var(--danger); background: rgba(239,68,68,0.12); }
     .deck-btn[data-deck="Fantastical Deaths"].active { border-color: var(--purple); color: var(--purple); background: rgba(168,85,247,0.12); }
     .deck-btn[data-deck="Famous Deaths"].active { border-color: var(--blue); color: var(--blue); background: rgba(59,130,246,0.12); }
+
+  .card-image {
+      width: 100%;
+      max-height: 240px;
+      object-fit: cover;
+      border-radius: 10px;
+      margin-bottom: 14px;
+      display: none;
+    }
+
+    .card-image.visible {
+      display: block;
+    }
   </style>
 </head>
 <body>
@@ -251,22 +251,22 @@
     No login required · Refreshes automatically from your Google Sheet
   </footer>
 
-  <script>
+<script>
     // =========================================================================
-    // 1. YOUR PUBLISHED GOOGLE SHEET CSV URL:
+    // 1. KEEP YOUR EXISTING PUBLISHED GOOGLE SHEET CSV URL BELOW:
     // =========================================================================
     const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRLjSZwIKM8OKhEzH3eUsudvhdEnZKSxEuGQrAjy7foeSUEceT6U4CmYyClwkcip16AQPRM-HYWx466/pub?gid=0&single=true&output=csv";
 
     // Starter fallback cards (only used if the Google Sheet cannot load)
     const STARTER_CARDS = [
-      { deck: "Scenario", title: "An Overly Confident Pelican", prompt: "It wants your bagel. It does not respect personal boundaries.", answer: "", image: "" },
-      { deck: "Cause", title: "Wearing Wet Socks", prompt: "Combine this complication with the current Scenario.", answer: "", image: "" },
-      { deck: "Darwin Award", title: "The Lawn Chair Pilot", prompt: "Tied dozens of weather balloons to a lawn chair to fly over Los Angeles.", answer: "Survived! Drifted to ~16,000 ft, shot some balloons with a BB gun to descend, and was fined $1,500.", image: "" },
-      { deck: "Bergh Award", title: "The Over-Polite Standoff", prompt: "Two people refuse to go through a doorway first until the building's sprinkler system activates.", answer: "Classic cautionary tale of fatal politeness.", image: "" },
-      { deck: "Fantastical Deaths", title: "Dropped Anvil", prompt: "Classic cartoon physics suddenly apply for 10 seconds. Pitch how it gets you.", answer: "", image: "" },
-      { deck: "Stats", title: "Vending Machines vs. Sharks", prompt: "Which causes more accidental deaths worldwide in a typical year?", answer: "Vending machines typically cause more deaths (people tipping them over) than sharks.", image: "" },
-      { deck: "Famous Deaths", title: "Aeschylus (Greek Playwright)", prompt: "Legend says an unusual airborne object ended his life.", answer: "An eagle reportedly dropped a tortoise on his bald head, mistaking it for a rock.", image: "" },
-      { deck: "Poison or Snack?", title: "Pokeweed Berries", prompt: "Deep purple, glossy berries found along roadsides in late summer. Poison or Snack?", answer: "POISON — raw berries and roots are toxic to humans.", image: "" }
+      { deck: "Scenario", title: "An Overly Confident Pelican", prompt: "It wants your bagel. It does not respect personal boundaries.", answer: "" },
+      { deck: "Cause", title: "Wearing Wet Socks", prompt: "Combine this complication with the current Scenario.", answer: "" },
+      { deck: "Darwin Award", title: "The Lawn Chair Pilot", prompt: "Tied dozens of weather balloons to a lawn chair to fly over Los Angeles.", answer: "Survived! Drifted to ~16,000 ft, shot some balloons with a BB gun to descend, and was fined $1,500." },
+      { deck: "Bergh Award", title: "The Over-Polite Standoff", prompt: "Two people refuse to go through a doorway first until the building's sprinkler system activates.", answer: "Classic cautionary tale of fatal politeness." },
+      { deck: "Fantastical Deaths", title: "Dropped Anvil", prompt: "Classic cartoon physics suddenly apply for 10 seconds. Pitch how it gets you.", answer: "" },
+      { deck: "Stats", title: "Vending Machines vs. Sharks", prompt: "Which causes more accidental deaths worldwide in a typical year?", answer: "Vending machines typically cause more deaths (people tipping them over) than sharks." },
+      { deck: "Famous Deaths", title: "Aeschylus (Greek Playwright)", prompt: "Legend says an unusual airborne object ended his life.", answer: "An eagle reportedly dropped a tortoise on his bald head, mistaking it for a rock." },
+      { deck: "Poison or Snack?", title: "Pokeweed Berries", prompt: "Deep purple, glossy berries found along roadsides in late summer. Poison or Snack?", answer: "POISON — raw berries and roots are toxic to humans." }
     ];
 
     let allCards = [...STARTER_CARDS];
@@ -411,8 +411,6 @@
         cardDeckEl.textContent = currentDeck;
         cardTitleEl.textContent = "Deck is Empty";
         cardPromptEl.textContent = `Add a row with "${currentDeck}" in the Deck column of your Google Sheet.`;
-        cardImageEl.src = "";
-        cardImageEl.classList.remove("visible");
         answerBoxEl.classList.remove("visible");
         revealBtn.disabled = true;
         updateCounter();
@@ -455,3 +453,7 @@
     renderDeckButtons();
     resetPool();
     loadLiveSheet();
+  </script>
+    
+</body>
+</html>
