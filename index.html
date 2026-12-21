@@ -1,17 +1,4 @@
-Here is your complete, updated single-file **`index.html`** with all four upgrades built directly into your existing `/liveState` Firebase path (so you **do not** need to touch your Firebase Rules):
 
-1. **GM Peek:** On the Game Master screen (`?mode=gm`), the answer immediately appears in a dimmed amber box labeled **`GM Peek (Hidden from Players)`** so you can judge guesses instantly. Player screens keep the answer completely hidden until you tap **Reveal Answer**, which turns it green on every device.
-2. **Player Join & Persistence:** Players enter their name or team name once (saved to `localStorage` on their phone so refreshing doesn't lose it) and automatically appear on the live scoreboard at **0 points**.
-3. **Race-Proof Buzz-In Button:** Once a card is drawn, a large red **`BUZZ IN!`** button activates on player screens. It uses Firebase's atomic `runTransaction` so if two people tap at the exact same millisecond, only the first one locks the buzzer—flashing **`🚨 [Player Name] buzzed in!`** across every screen.
-4. **Live Scoreboard & GM Controls:** Mirrors everyone's score live in descending order. On the GM screen, each player gets **`+1`**, **`-1`**, and **`×`** (remove) buttons, plus **`Clear Buzzer`** (for steals if someone answers wrong) and **`Reset Scores`**. Tapping **`Draw Card`** also automatically clears the buzzer for the next round.
-
----
-
-### Replace `index.html` in GitHub
-
-Open your `how-will-it-kill-you` repository on GitHub, click **`index.html`**, click the **pencil (Edit)** icon, select all, delete it, paste the code below, and click **Commit changes**.
-
-```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1019,6 +1006,3 @@ Open your `how-will-it-kill-you` repository on GitHub, click **`index.html`**, c
 </body>
 </html>
 
-```
-
-Give GitHub Pages ~1–2 minutes to rebuild, then hard-refresh both your GM and Player tabs to test the **GM Peek**, **Buzz In!** lock, and **`+1` / `-1` Scoreboard**.
