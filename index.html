@@ -1,3 +1,17 @@
+Here is your complete, updated single-file **`index.html`** with all four upgrades built directly into your existing `/liveState` Firebase path (so you **do not** need to touch your Firebase Rules):
+
+1. **GM Peek:** On the Game Master screen (`?mode=gm`), the answer immediately appears in a dimmed amber box labeled **`GM Peek (Hidden from Players)`** so you can judge guesses instantly. Player screens keep the answer completely hidden until you tap **Reveal Answer**, which turns it green on every device.
+2. **Player Join & Persistence:** Players enter their name or team name once (saved to `localStorage` on their phone so refreshing doesn't lose it) and automatically appear on the live scoreboard at **0 points**.
+3. **Race-Proof Buzz-In Button:** Once a card is drawn, a large red **`BUZZ IN!`** button activates on player screens. It uses Firebase's atomic `runTransaction` so if two people tap at the exact same millisecond, only the first one locks the buzzer—flashing **`🚨 [Player Name] buzzed in!`** across every screen.
+4. **Live Scoreboard & GM Controls:** Mirrors everyone's score live in descending order. On the GM screen, each player gets **`+1`**, **`-1`**, and **`×`** (remove) buttons, plus **`Clear Buzzer`** (for steals if someone answers wrong) and **`Reset Scores`**. Tapping **`Draw Card`** also automatically clears the buzzer for the next round.
+
+---
+
+### Replace `index.html` in GitHub
+
+Open your `how-will-it-kill-you` repository on GitHub, click **`index.html`**, click the **pencil (Edit)** icon, select all, delete it, paste the code below, and click **Commit changes**.
+
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -198,4 +212,813 @@
       border-radius: 10px;
       font-size: 0.85rem;
       font-weight: 600;
-      cursor:
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .deck-btn:hover { border-color: #64748b; }
+
+    .deck-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    /* Card */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 20px;
+      min-height: 220px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+    }
+
+    .card-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-weight: 700;
+    }
+
+    .card-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      line-height: 1.3;
+      color: #fff;
+    }
+
+    .card-image {
+      width: 100%;
+      max-height: 280px;
+      object-fit: contain;
+      border-radius: 12px;
+      background: #0b1220;
+      border: 1px solid var(--card-border);
+    }
+
+    .card-prompt {
+      font-size: 1.05rem;
+      line-height: 1.5;
+      color: #e2e8f0;
+    }
+
+    /* Answer Box (Revealed vs GM Peek) */
+    .answer-box {
+      margin-top: 6px;
+      padding: 14px;
+      border-radius: 12px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      color: #a7f3d0;
+      font-size: 1rem;
+      line-height: 1.45;
+      display: none;
+    }
+
+    .answer-box.visible { display: block; }
+
+    .answer-box.gm-peek {
+      background: rgba(245, 158, 11, 0.08);
+      border: 1px dashed rgba(245, 158, 11, 0.45);
+      color: rgba(253, 230, 138, 0.9);
+    }
+
+    .answer-label {
+      display: block;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-weight: 800;
+      color: #34d399;
+      margin-bottom: 4px;
+    }
+
+    .answer-box.gm-peek .answer-label {
+      color: #fbbf24;
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      gap: 10px;
+    }
+
+    .action-btn {
+      flex: 1;
+      border: none;
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+
+    .action-btn:active { transform: scale(0.98); }
+    .action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    #drawBtn { background: var(--accent); color: #fff; }
+    #revealBtn { background: var(--success); color: #052e16; }
+
+    .sub-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .link-btn {
+      background: none;
+      border: none;
+      color: #93c5fd;
+      cursor: pointer;
+      font-size: 0.8rem;
+      text-decoration: underline;
+    }
+
+    /* Scoreboard */
+    .scoreboard {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .scoreboard-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .score-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .score-empty {
+      font-size: 0.88rem;
+      color: var(--muted);
+      text-align: center;
+      padding: 8px 0;
+    }
+
+    .score-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #0f172a;
+      border: 1px solid #263244;
+      border-radius: 10px;
+      padding: 8px 12px;
+      gap: 8px;
+    }
+
+    .score-row.buzzed {
+      border-color: rgba(245, 158, 11, 0.8);
+      background: rgba(245, 158, 11, 0.12);
+    }
+
+    .score-name {
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: #f1f5f9;
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .score-value {
+      font-weight: 800;
+      font-size: 1.05rem;
+      color: #34d399;
+      min-width: 28px;
+      text-align: center;
+    }
+
+    .score-btns {
+      display: flex;
+      gap: 4px;
+    }
+
+    .mini-btn {
+      border: 1px solid var(--card-border);
+      background: #1e293b;
+      color: #e2e8f0;
+      border-radius: 7px;
+      padding: 4px 9px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .mini-btn.plus { background: rgba(16, 185, 129, 0.2); border-color: rgba(16, 185, 129, 0.5); color: #6ee7b7; }
+    .mini-btn.minus { background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
+    .mini-btn.remove { color: #94a3b8; }
+
+    .clear-buzz-btn {
+      background: var(--warn);
+      color: #0f172a;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .waiting-msg {
+      text-align: center;
+      color: var(--muted);
+      padding: 32px 12px;
+      font-size: 1rem;
+      line-height: 1.5;
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>How Will It Kill You?</h1>
+      <div id="modePill" class="mode-pill">Loading...</div>
+    </header>
+
+    <div id="statusBar" class="status-bar">Loading card database...</div>
+
+    <!-- Player only: Name Join Box -->
+    <div id="joinBox" class="join-box hidden">
+      <div class="join-row">
+        <input id="playerNameInput" class="join-input" type="text" maxlength="20" placeholder="Enter your name or team name..." />
+        <button id="joinBtn" class="join-btn">Join Game</button>
+      </div>
+    </div>
+
+    <div id="playerBadge" class="player-badge hidden">
+      <span>Playing as <strong id="currentPlayerLabel"></strong></span>
+      <button id="changeNameBtn" class="link-btn">Change name</button>
+    </div>
+
+    <!-- Shared: Live Buzzer Banner -->
+    <div id="buzzerBanner" class="buzzer-banner hidden">
+      <span id="buzzerText"></span>
+      <button id="clearBuzzBtn" class="clear-buzz-btn hidden">Clear Buzzer</button>
+    </div>
+
+    <!-- Game Master only: Deck Buttons -->
+    <div id="deckBar" class="deck-bar hidden"></div>
+
+    <!-- Shared Card Display -->
+    <main class="card">
+      <div class="card-meta">
+        <span id="cardDeck">—</span>
+        <span id="cardCounter"></span>
+      </div>
+      <div id="cardTitle" class="card-title"></div>
+      <img id="cardImage" class="card-image hidden" alt="Card clue" />
+      <div id="cardPrompt" class="card-prompt waiting-msg">Waiting for the Game Master to draw the first card...</div>
+      <div id="answerBox" class="answer-box">
+        <span id="answerLabel" class="answer-label">Answer</span>
+        <span id="answerText"></span>
+      </div>
+    </main>
+
+    <!-- Player only: Big Buzz-In Button -->
+    <button id="buzzBtn" class="buzz-btn hidden" disabled>Buzz In!</button>
+
+    <!-- Game Master only: Controls -->
+    <div id="gmControls" class="controls hidden">
+      <button id="drawBtn" class="action-btn" disabled>Draw Card</button>
+      <button id="revealBtn" class="action-btn" disabled>Reveal Answer</button>
+    </div>
+
+    <div id="gmSubControls" class="sub-controls hidden">
+      <span id="poolInfo"></span>
+      <button id="resetDeckBtn" class="link-btn">Reshuffle Current Deck</button>
+    </div>
+
+    <!-- Shared: Live Scoreboard -->
+    <section class="scoreboard">
+      <div class="scoreboard-header">
+        <span>Scoreboard</span>
+        <button id="resetScoresBtn" class="link-btn hidden">Reset Scores</button>
+      </div>
+      <div id="scoreList" class="score-list">
+        <div class="score-empty">Waiting for players to join...</div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+    import {
+      getDatabase,
+      ref,
+      set,
+      update,
+      remove,
+      onValue,
+      runTransaction
+    } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-database.js";
+
+    // Your Firebase Configuration
+    const firebaseConfig = {
+      apiKey: "AIzaSyAwflZ0_sAKT_LmHdW8xBPgN9KW_R-NhcI",
+      authDomain: "how-will-it-kill-you.firebaseapp.com",
+      databaseURL: "https://how-will-it-kill-you-default-rtdb.firebaseio.com",
+      projectId: "how-will-it-kill-you",
+      storageBucket: "how-will-it-kill-you.firebasestorage.app",
+      messagingSenderId: "873476288401",
+      appId: "1:873476288401:web:5edf57191454f3c61cb430",
+      measurementId: "G-36CM91NP45"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const liveRef = ref(db, "liveState");
+    const buzzerRef = ref(db, "liveState/buzzer");
+    const scoresRef = ref(db, "liveState/scores");
+
+    // Your Google Sheet published CSV endpoint
+    const SHEET_ID = "1UaUWV1o5ZEoXI_vzAuJePzTCqWggWsd1-gDdb6VbRaA";
+    const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=All%20Cards`;
+
+    // Detect Game Master Mode via ?mode=gm
+    const isGameMaster = new URLSearchParams(window.location.search).get("mode") === "gm";
+
+    // DOM Elements
+    const modePillEl = document.getElementById("modePill");
+    const statusBarEl = document.getElementById("statusBar");
+    const joinBoxEl = document.getElementById("joinBox");
+    const playerNameInput = document.getElementById("playerNameInput");
+    const joinBtn = document.getElementById("joinBtn");
+    const playerBadgeEl = document.getElementById("playerBadge");
+    const currentPlayerLabel = document.getElementById("currentPlayerLabel");
+    const changeNameBtn = document.getElementById("changeNameBtn");
+    const buzzerBannerEl = document.getElementById("buzzerBanner");
+    const buzzerTextEl = document.getElementById("buzzerText");
+    const clearBuzzBtn = document.getElementById("clearBuzzBtn");
+    const buzzBtn = document.getElementById("buzzBtn");
+    const deckBarEl = document.getElementById("deckBar");
+    const cardDeckEl = document.getElementById("cardDeck");
+    const cardCounterEl = document.getElementById("cardCounter");
+    const cardTitleEl = document.getElementById("cardTitle");
+    const cardImageEl = document.getElementById("cardImage");
+    const cardPromptEl = document.getElementById("cardPrompt");
+    const answerBoxEl = document.getElementById("answerBox");
+    const answerLabelEl = document.getElementById("answerLabel");
+    const answerTextEl = document.getElementById("answerText");
+    const gmControlsEl = document.getElementById("gmControls");
+    const gmSubControlsEl = document.getElementById("gmSubControls");
+    const drawBtn = document.getElementById("drawBtn");
+    const revealBtn = document.getElementById("revealBtn");
+    const poolInfoEl = document.getElementById("poolInfo");
+    const resetDeckBtn = document.getElementById("resetDeckBtn");
+    const scoreListEl = document.getElementById("scoreList");
+    const resetScoresBtn = document.getElementById("resetScoresBtn");
+
+    // Player Identity (stored locally on device)
+    let playerName = localStorage.getItem("hwiky_player_name") || "";
+    function sanitizeKey(name) {
+      return name.trim().replace(/[.#$/\[\]]/g, "_");
+    }
+
+    // Configure UI for GM vs Player
+    if (isGameMaster) {
+      modePillEl.textContent = "Game Master Mode";
+      modePillEl.classList.add("gm");
+      deckBarEl.classList.remove("hidden");
+      gmControlsEl.classList.remove("hidden");
+      gmSubControlsEl.classList.remove("hidden");
+      clearBuzzBtn.classList.remove("hidden");
+      resetScoresBtn.classList.remove("hidden");
+    } else {
+      modePillEl.textContent = "Player View — Live Sync";
+      modePillEl.classList.add("player");
+      buzzBtn.classList.remove("hidden");
+      syncPlayerJoinUI();
+    }
+
+    function syncPlayerJoinUI() {
+      if (isGameMaster) return;
+      if (playerName) {
+        joinBoxEl.classList.add("hidden");
+        playerBadgeEl.classList.remove("hidden");
+        currentPlayerLabel.textContent = playerName;
+      } else {
+        joinBoxEl.classList.remove("hidden");
+        playerBadgeEl.classList.add("hidden");
+      }
+    }
+
+    function joinGame() {
+      const cleaned = playerNameInput.value.trim();
+      if (!cleaned) return;
+      playerName = cleaned;
+      localStorage.setItem("hwiky_player_name", playerName);
+      syncPlayerJoinUI();
+      const key = sanitizeKey(playerName);
+      runTransaction(ref(db, `liveState/scores/${key}`), (existing) => {
+        if (existing === null) {
+          return { name: playerName, score: 0 };
+        }
+        return { name: playerName, score: existing.score || 0 };
+      });
+    }
+
+    if (!isGameMaster) {
+      joinBtn.addEventListener("click", joinGame);
+      playerNameInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") joinGame();
+      });
+      changeNameBtn.addEventListener("click", () => {
+        playerNameInput.value = playerName;
+        playerName = "";
+        localStorage.removeItem("hwiky_player_name");
+        syncPlayerJoinUI();
+        playerNameInput.focus();
+      });
+
+      buzzBtn.addEventListener("click", () => {
+        if (!playerName || !currentState || currentState.cardIndex < 0) return;
+        runTransaction(buzzerRef, (current) => {
+          if (current && current.name) {
+            return; // Already locked by someone else
+          }
+          return { name: playerName, ts: Date.now() };
+        });
+      });
+    }
+
+    // State
+    let allCards = [];
+    let decks = [];
+    let selectedDeck = null;
+    let deckPools = {};
+    let currentState = { cardIndex: -1, deck: "", revealed: false, buzzer: null, scores: {} };
+
+    // CSV Parser (handles commas & quotes inside cells)
+    function parseCSV(text) {
+      const rows = [];
+      let row = [];
+      let cell = "";
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+        if (ch === '"' && inQuotes && next === '"') {
+          cell += '"';
+          i++;
+        } else if (ch === '"') {
+          inQuotes = !inQuotes;
+        } else if (ch === "," && !inQuotes) {
+          row.push(cell);
+          cell = "";
+        } else if ((ch === "\n" || ch === "\r") && !inQuotes) {
+          if (ch === "\r" && next === "\n") i++;
+          row.push(cell);
+          rows.push(row);
+          row = [];
+          cell = "";
+        } else {
+          cell += ch;
+        }
+      }
+      if (cell.length > 0 || row.length > 0) {
+        row.push(cell);
+        rows.push(row);
+      }
+      return rows;
+    }
+
+    function shuffle(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function refillPool(deckName) {
+      const indices = [];
+      allCards.forEach((c, idx) => {
+        if (deckName === "All Decks" || c.deck === deckName) {
+          indices.push(idx);
+        }
+      });
+      deckPools[deckName] = shuffle(indices);
+    }
+
+    function updatePoolInfo() {
+      if (!isGameMaster || !selectedDeck) return;
+      const remaining = (deckPools[selectedDeck] || []).length;
+      const total = selectedDeck === "All Decks"
+        ? allCards.length
+        : allCards.filter(c => c.deck === selectedDeck).length;
+      poolInfoEl.textContent = `${selectedDeck}: ${remaining} of ${total} left before reshuffle`;
+    }
+
+    function renderDeckButtons() {
+      if (!isGameMaster) return;
+      deckBarEl.innerHTML = "";
+      ["All Decks", ...decks].forEach(deckName => {
+        const btn = document.createElement("button");
+        btn.className = "deck-btn" + (deckName === selectedDeck ? " active" : "");
+        btn.textContent = deckName;
+        btn.addEventListener("click", () => {
+          selectedDeck = deckName;
+          if (!deckPools[selectedDeck] || deckPools[selectedDeck].length === 0) {
+            refillPool(selectedDeck);
+          }
+          document.querySelectorAll(".deck-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          updatePoolInfo();
+        });
+        deckBarEl.appendChild(btn);
+      });
+    }
+
+    function renderScoreboard(scores, buzzer) {
+      const entries = Object.entries(scores || {})
+        .filter(([, val]) => val && typeof val.name === "string")
+        .sort((a, b) => (b[1].score || 0) - (a[1].score || 0));
+
+      scoreListEl.innerHTML = "";
+      if (entries.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "score-empty";
+        empty.textContent = "Waiting for players to join...";
+        scoreListEl.appendChild(empty);
+        return;
+      }
+
+      entries.forEach(([key, data]) => {
+        const row = document.createElement("div");
+        row.className = "score-row" + (buzzer && buzzer.name === data.name ? " buzzed" : "");
+
+        const nameEl = document.createElement("span");
+        nameEl.className = "score-name";
+        nameEl.textContent = data.name;
+
+        const valEl = document.createElement("span");
+        valEl.className = "score-value";
+        valEl.textContent = data.score || 0;
+
+        row.appendChild(nameEl);
+        row.appendChild(valEl);
+
+        if (isGameMaster) {
+          const btns = document.createElement("div");
+          btns.className = "score-btns";
+
+          const minusBtn = document.createElement("button");
+          minusBtn.className = "mini-btn minus";
+          minusBtn.textContent = "−1";
+          minusBtn.addEventListener("click", () => {
+            update(ref(db, `liveState/scores/${key}`), { score: (data.score || 0) - 1 });
+          });
+
+          const plusBtn = document.createElement("button");
+          plusBtn.className = "mini-btn plus";
+          plusBtn.textContent = "+1";
+          plusBtn.addEventListener("click", () => {
+            update(ref(db, `liveState/scores/${key}`), { score: (data.score || 0) + 1 });
+          });
+
+          const rmBtn = document.createElement("button");
+          rmBtn.className = "mini-btn remove";
+          rmBtn.textContent = "×";
+          rmBtn.title = "Remove player";
+          rmBtn.addEventListener("click", () => {
+            remove(ref(db, `liveState/scores/${key}`));
+          });
+
+          btns.appendChild(minusBtn);
+          btns.appendChild(plusBtn);
+          btns.appendChild(rmBtn);
+          row.appendChild(btns);
+        }
+
+        scoreListEl.appendChild(row);
+      });
+    }
+
+    function renderState(state) {
+      const buzzer = state && state.buzzer ? state.buzzer : null;
+      const scores = state && state.scores ? state.scores : {};
+
+      // Buzzer banner
+      if (buzzer && buzzer.name) {
+        buzzerTextEl.textContent = `🚨 ${buzzer.name} buzzed in!`;
+        buzzerBannerEl.classList.remove("hidden");
+      } else {
+        buzzerBannerEl.classList.add("hidden");
+      }
+
+      // Scoreboard
+      renderScoreboard(scores, buzzer);
+
+      // Card display
+      const hasCard = state && state.cardIndex !== undefined && state.cardIndex >= 0 && allCards[state.cardIndex];
+      if (!hasCard) {
+        cardDeckEl.textContent = "—";
+        cardCounterEl.textContent = "";
+        cardTitleEl.textContent = "";
+        cardImageEl.classList.add("hidden");
+        cardPromptEl.textContent = isGameMaster
+          ? "Pick a deck above and tap Draw Card to start."
+          : "Waiting for the Game Master to draw the first card...";
+        cardPromptEl.classList.add("waiting-msg");
+        answerBoxEl.classList.remove("visible", "gm-peek");
+        answerTextEl.textContent = "";
+        if (isGameMaster) revealBtn.disabled = true;
+        if (!isGameMaster) {
+          buzzBtn.disabled = true;
+          buzzBtn.textContent = "Buzz In!";
+        }
+        return;
+      }
+
+      const card = allCards[state.cardIndex];
+      cardPromptEl.classList.remove("waiting-msg");
+      cardDeckEl.textContent = card.deck || "Card";
+      cardCounterEl.textContent = `#${state.cardIndex + 1}`;
+      cardTitleEl.textContent = card.title || "";
+      cardPromptEl.textContent = card.prompt || "";
+
+      if (card.imageUrl) {
+        cardImageEl.src = card.imageUrl;
+        cardImageEl.classList.remove("hidden");
+      } else {
+        cardImageEl.src = "";
+        cardImageEl.classList.add("hidden");
+      }
+
+      // Answer Box: Revealed to everyone OR dimmed GM Peek
+      if (state.revealed && card.answer) {
+        answerTextEl.textContent = card.answer;
+        answerLabelEl.textContent = "Answer";
+        answerBoxEl.classList.remove("gm-peek");
+        answerBoxEl.classList.add("visible");
+        if (isGameMaster) {
+          revealBtn.textContent = "Hide Answer";
+          revealBtn.disabled = false;
+        }
+      } else if (isGameMaster && card.answer) {
+        answerTextEl.textContent = card.answer;
+        answerLabelEl.textContent = "GM Peek (Hidden from Players)";
+        answerBoxEl.classList.add("visible", "gm-peek");
+        revealBtn.textContent = "Reveal Answer";
+        revealBtn.disabled = false;
+      } else {
+        answerBoxEl.classList.remove("visible", "gm-peek");
+        answerTextEl.textContent = "";
+        if (isGameMaster) {
+          revealBtn.textContent = "Reveal Answer";
+          revealBtn.disabled = !card.answer;
+        }
+      }
+
+      // Player Buzz Button state
+      if (!isGameMaster) {
+        if (!playerName) {
+          buzzBtn.disabled = true;
+          buzzBtn.textContent = "Enter your name above to buzz";
+        } else if (buzzer && buzzer.name) {
+          buzzBtn.disabled = true;
+          buzzBtn.textContent = buzzer.name === playerName ? "You Buzzed In!" : `Locked (${buzzer.name})`;
+        } else {
+          buzzBtn.disabled = false;
+          buzzBtn.textContent = "Buzz In!";
+        }
+      }
+    }
+
+    // Game Master Actions
+    if (isGameMaster) {
+      drawBtn.addEventListener("click", () => {
+        if (!selectedDeck) return;
+        if (!deckPools[selectedDeck] || deckPools[selectedDeck].length === 0) {
+          refillPool(selectedDeck);
+        }
+        const nextIndex = deckPools[selectedDeck].pop();
+        updatePoolInfo();
+        update(liveRef, {
+          cardIndex: nextIndex,
+          deck: allCards[nextIndex].deck,
+          revealed: false,
+          buzzer: null,
+          updatedAt: Date.now()
+        }).catch(err => {
+          statusBarEl.textContent = "Firebase write error: " + err.message;
+        });
+      });
+
+      revealBtn.addEventListener("click", () => {
+        if (currentState.cardIndex < 0) return;
+        update(liveRef, {
+          revealed: !currentState.revealed,
+          updatedAt: Date.now()
+        }).catch(err => {
+          statusBarEl.textContent = "Firebase write error: " + err.message;
+        });
+      });
+
+      clearBuzzBtn.addEventListener("click", () => {
+        set(buzzerRef, null);
+      });
+
+      resetScoresBtn.addEventListener("click", () => {
+        const scores = currentState.scores || {};
+        const updates = {};
+        Object.keys(scores).forEach(k => {
+          updates[`${k}/score`] = 0;
+        });
+        if (Object.keys(updates).length > 0) {
+          update(scoresRef, updates);
+        }
+      });
+
+      resetDeckBtn.addEventListener("click", () => {
+        if (!selectedDeck) return;
+        refillPool(selectedDeck);
+        updatePoolInfo();
+        statusBarEl.textContent = `Reshuffled "${selectedDeck}"!`;
+      });
+    }
+
+    // Load Sheet Data & Start Live Listener
+    async function init() {
+      try {
+        const res = await fetch(CSV_URL);
+        if (!res.ok) throw new Error("Could not load Google Sheet CSV");
+        const csvText = await res.text();
+        const rows = parseCSV(csvText);
+
+        // Skip header row (index 0)
+        allCards = rows.slice(1)
+          .filter(r => r[0] && (r[1] || r[2]))
+          .map(r => ({
+            deck: (r[0] || "").trim(),
+            title: (r[1] || "").trim(),
+            prompt: (r[2] || "").trim(),
+            answer: (r[3] || "").trim(),
+            imageUrl: (r[4] || "").trim()
+          }));
+
+        decks = [...new Set(allCards.map(c => c.deck))];
+        selectedDeck = "All Decks";
+        refillPool(selectedDeck);
+
+        statusBarEl.textContent = `Loaded ${allCards.length} cards across ${decks.length} decks`;
+        renderDeckButtons();
+        updatePoolInfo();
+        if (isGameMaster) drawBtn.disabled = false;
+
+        // Listen to Firebase Realtime Database for live sync
+        onValue(liveRef, (snapshot) => {
+          const val = snapshot.val();
+          if (val) {
+            currentState = val;
+            renderState(currentState);
+          } else {
+            renderState(null);
+          }
+        }, (error) => {
+          statusBarEl.textContent = "Firebase sync error: " + error.message;
+        });
+      } catch (err) {
+        statusBarEl.textContent = "Error loading cards: " + err.message;
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
+
+```
+
+Give GitHub Pages ~1–2 minutes to rebuild, then hard-refresh both your GM and Player tabs to test the **GM Peek**, **Buzz In!** lock, and **`+1` / `-1` Scoreboard**.
