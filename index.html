@@ -146,8 +146,9 @@
       padding: 12px 14px;
       text-align: center;
       font-weight: 800;
-      font-size: 1.05rem;
+      font-size: 1rem;
       display: flex;
+      flex-wrap: wrap;
       justify-content: center;
       align-items: center;
       gap: 10px;
@@ -255,6 +256,69 @@
       font-size: 1.05rem;
       line-height: 1.5;
       color: #e2e8f0;
+    }
+
+    /* Multiple Choice Options (auto-revealed after buzz-in) */
+    .choices-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .choices-hint {
+      font-size: 0.74rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #93c5fd;
+    }
+
+    .choice-btn {
+      width: 100%;
+      text-align: left;
+      background: #0f172a;
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      transition: all 0.15s ease;
+    }
+
+    .choice-btn:disabled { cursor: default; opacity: 0.92; }
+
+    .choice-key {
+      background: #1e293b;
+      color: #94a3b8;
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .choice-btn.selected {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: var(--warn);
+      color: #fef3c7;
+    }
+
+    .choice-btn.selected .choice-key {
+      background: var(--warn);
+      color: #0f172a;
+    }
+
+    .choice-btn.eliminated {
+      opacity: 0.4;
+      text-decoration: line-through;
+      border-color: #334155;
+      background: #0b1120;
     }
 
     /* Answer Box (Revealed vs Obscured GM Peek) */
@@ -446,6 +510,17 @@
       cursor: pointer;
     }
 
+    .wrong-buzz-btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
     .waiting-msg {
       text-align: center;
       color: var(--muted);
@@ -485,6 +560,7 @@
     <!-- Shared: Live Buzzer Banner -->
     <div id="buzzerBanner" class="buzzer-banner hidden">
       <span id="buzzerText"></span>
+      <button id="wrongBuzzBtn" class="wrong-buzz-btn hidden">Wrong (Allow Steal)</button>
       <button id="clearBuzzBtn" class="clear-buzz-btn hidden">Clear Buzzer</button>
     </div>
 
@@ -500,6 +576,13 @@
       <div id="cardTitle" class="card-title"></div>
       <img id="cardImage" class="card-image hidden" alt="Card clue" />
       <div id="cardPrompt" class="card-prompt waiting-msg">Waiting for the Game Master to draw the first card...</div>
+
+      <!-- Multiple Choice Options (auto-reveal after buzz-in if card has options in Columns F-I) -->
+      <div id="choicesBox" class="choices-box hidden">
+        <span id="choicesHint" class="choices-hint">Multiple Choice</span>
+        <div id="choicesList"></div>
+      </div>
+
       <div id="answerBox" class="answer-box">
         <span id="answerLabel" class="answer-label">Answer</span>
         <span id="answerText"></span>
@@ -591,7 +674,6 @@
       const now = audioCtx.currentTime;
       const duration = 0.45;
 
-      // Layer two slightly detuned low sawtooth/square waves for a classic game-show buzz
       [
         { type: "sawtooth", freq: 110 },
         { type: "square", freq: 114 }
@@ -603,7 +685,6 @@
         osc.type = type;
         osc.frequency.setValueAtTime(freq, now);
 
-        // Soft low-pass filter so it sounds punchy instead of harsh
         filter.type = "lowpass";
         filter.frequency.setValueAtTime(900, now);
 
@@ -620,11 +701,29 @@
       });
     }
 
+    function playWrongBonk() {
+      if (!soundEnabled) return;
+      initAudio();
+      const now = audioCtx.currentTime;
+      [185, 140].forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, now + i * 0.14);
+        gain.gain.setValueAtTime(0.25, now + i * 0.14);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.25);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + i * 0.14);
+        osc.stop(now + i * 0.14 + 0.25);
+      });
+    }
+
     function playRevealChime() {
       if (!soundEnabled) return;
       initAudio();
       const now = audioCtx.currentTime;
-      [523.25, 659.25].forEach((freq, i) => { // C5 -> E5 two-note chime
+      [523.25, 659.25].forEach((freq, i) => {
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         osc.type = "triangle";
@@ -643,7 +742,7 @@
       if (soundEnabled) {
         initAudio();
         soundToggleBtn.textContent = "🔊 Sound On";
-        playDing(); // Quick test buzz so you know audio is unlocked
+        playDing();
       } else {
         soundToggleBtn.textContent = "🔇 Sound Off (Tap to Enable)";
       }
@@ -660,6 +759,7 @@
     const changeNameBtn = document.getElementById("changeNameBtn");
     const buzzerBannerEl = document.getElementById("buzzerBanner");
     const buzzerTextEl = document.getElementById("buzzerText");
+    const wrongBuzzBtn = document.getElementById("wrongBuzzBtn");
     const clearBuzzBtn = document.getElementById("clearBuzzBtn");
     const buzzBtn = document.getElementById("buzzBtn");
     const deckBarEl = document.getElementById("deckBar");
@@ -668,6 +768,9 @@
     const cardTitleEl = document.getElementById("cardTitle");
     const cardImageEl = document.getElementById("cardImage");
     const cardPromptEl = document.getElementById("cardPrompt");
+    const choicesBoxEl = document.getElementById("choicesBox");
+    const choicesHintEl = document.getElementById("choicesHint");
+    const choicesListEl = document.getElementById("choicesList");
     const answerBoxEl = document.getElementById("answerBox");
     const answerLabelEl = document.getElementById("answerLabel");
     const answerTextEl = document.getElementById("answerText");
@@ -693,6 +796,7 @@
       deckBarEl.classList.remove("hidden");
       gmControlsEl.classList.remove("hidden");
       gmSubControlsEl.classList.remove("hidden");
+      wrongBuzzBtn.classList.remove("hidden");
       clearBuzzBtn.classList.remove("hidden");
       resetScoresBtn.classList.remove("hidden");
     } else {
@@ -758,7 +862,16 @@
     let decks = [];
     let selectedDeck = null;
     let deckPools = {};
-    let currentState = { cardIndex: -1, deck: "", revealed: false, buzzer: null, scores: {} };
+    let currentState = {
+      cardIndex: -1,
+      deck: "",
+      revealed: false,
+      buzzer: null,
+      selectedChoice: null,
+      eliminatedChoices: [],
+      showChoices: false,
+      scores: {}
+    };
     let gmPeekUnobscured = false;
     let lastCardIndexForPeek = -1;
 
@@ -854,6 +967,67 @@
       });
     }
 
+    function renderChoices(card, state) {
+      const buzzer = state && state.buzzer ? state.buzzer : null;
+      const options = card && Array.isArray(card.options) ? card.options : [];
+      const eliminated = Array.isArray(state && state.eliminatedChoices) ? state.eliminatedChoices : [];
+      const selected = state ? state.selectedChoice : null;
+      const hasActiveOrPriorBuzz = !!(buzzer && buzzer.name) || eliminated.length > 0 || !!selected || (state && state.revealed);
+
+      if (options.length === 0 || !hasActiveOrPriorBuzz) {
+        choicesBoxEl.classList.add("hidden");
+        choicesListEl.innerHTML = "";
+        return;
+      }
+
+      choicesBoxEl.classList.remove("hidden");
+      const isMyTurn = !isGameMaster && buzzer && buzzer.name === playerName;
+
+      if (selected) {
+        choicesHintEl.textContent = `${buzzer && buzzer.name ? buzzer.name : "Player"} picked ${selected}`;
+      } else if (isMyTurn) {
+        choicesHintEl.textContent = "Your turn — Tap your answer:";
+      } else if (buzzer && buzzer.name) {
+        choicesHintEl.textContent = `Waiting for ${buzzer.name} to choose...`;
+      } else {
+        choicesHintEl.textContent = "Buzz in to steal a remaining choice!";
+      }
+
+      choicesListEl.innerHTML = "";
+      options.forEach((optText, idx) => {
+        const letter = String.fromCharCode(65 + idx); // A, B, C, D
+        const isEliminated = eliminated.includes(letter);
+        const isSelected = selected === letter;
+
+        const btn = document.createElement("button");
+        btn.className = "choice-btn"
+          + (isSelected ? " selected" : "")
+          + (isEliminated ? " eliminated" : "");
+        btn.disabled = !isMyTurn || isEliminated || !!selected || !!(state && state.revealed);
+
+        const keySpan = document.createElement("span");
+        keySpan.className = "choice-key";
+        keySpan.textContent = letter;
+
+        const textSpan = document.createElement("span");
+        textSpan.textContent = optText;
+
+        btn.appendChild(keySpan);
+        btn.appendChild(textSpan);
+
+        if (isMyTurn && !isEliminated && !selected) {
+          btn.addEventListener("click", () => {
+            update(liveRef, {
+              selectedChoice: letter,
+              updatedAt: Date.now()
+            });
+          });
+        }
+
+        choicesListEl.appendChild(btn);
+      });
+    }
+
     function renderScoreboard(scores, buzzer) {
       const entries = Object.entries(scores || {})
         .filter(([, val]) => val && typeof val.name === "string")
@@ -939,7 +1113,8 @@
 
       // Buzzer banner
       if (buzzer && buzzer.name) {
-        buzzerTextEl.textContent = `🚨 ${buzzer.name} buzzed in!`;
+        const pickedLabel = state && state.selectedChoice ? ` — Picked ${state.selectedChoice}` : "";
+        buzzerTextEl.textContent = `🚨 ${buzzer.name} buzzed in!${pickedLabel}`;
         buzzerBannerEl.classList.remove("hidden");
       } else {
         buzzerBannerEl.classList.add("hidden");
@@ -955,6 +1130,7 @@
         cardCounterEl.textContent = "";
         cardTitleEl.textContent = "";
         cardImageEl.classList.add("hidden");
+        choicesBoxEl.classList.add("hidden");
         cardPromptEl.textContent = isGameMaster
           ? "Pick a deck above and tap Draw Card to start."
           : "Waiting for the Game Master to draw the first card...";
@@ -983,6 +1159,9 @@
         cardImageEl.src = "";
         cardImageEl.classList.add("hidden");
       }
+
+      // Auto-reveal multiple choice after buzz-in
+      renderChoices(card, state);
 
       // Reset GM Peek back to obscured whenever a new card is drawn
       if (state.cardIndex !== lastCardIndexForPeek) {
@@ -1047,6 +1226,8 @@
           deck: allCards[nextIndex].deck,
           revealed: false,
           buzzer: null,
+          selectedChoice: null,
+          eliminatedChoices: [],
           updatedAt: Date.now()
         }).catch(err => {
           statusBarEl.textContent = "Firebase write error: " + err.message;
@@ -1063,8 +1244,28 @@
         });
       });
 
+      wrongBuzzBtn.addEventListener("click", () => {
+        playWrongBonk();
+        const eliminated = Array.isArray(currentState.eliminatedChoices)
+          ? [...currentState.eliminatedChoices]
+          : [];
+        if (currentState.selectedChoice && !eliminated.includes(currentState.selectedChoice)) {
+          eliminated.push(currentState.selectedChoice);
+        }
+        update(liveRef, {
+          buzzer: null,
+          selectedChoice: null,
+          eliminatedChoices: eliminated,
+          updatedAt: Date.now()
+        });
+      });
+
       clearBuzzBtn.addEventListener("click", () => {
-        set(buzzerRef, null);
+        update(liveRef, {
+          buzzer: null,
+          selectedChoice: null,
+          updatedAt: Date.now()
+        });
       });
 
       resetScoresBtn.addEventListener("click", () => {
@@ -1094,7 +1295,7 @@
         const csvText = await res.text();
         const rows = parseCSV(csvText);
 
-        // Skip header row (index 0)
+        // Skip header row (index 0). Columns F-I (indices 5-8) are optional Option A-D.
         allCards = rows.slice(1)
           .filter(r => r[0] && (r[1] || r[2]))
           .map(r => ({
@@ -1102,7 +1303,10 @@
             title: (r[1] || "").trim(),
             prompt: (r[2] || "").trim(),
             answer: (r[3] || "").trim(),
-            imageUrl: (r[4] || "").trim()
+            imageUrl: (r[4] || "").trim(),
+            options: [r[5], r[6], r[7], r[8]]
+              .map(v => (v || "").trim())
+              .filter(Boolean)
           }));
 
         decks = [...new Set(allCards.map(c => c.deck))];
