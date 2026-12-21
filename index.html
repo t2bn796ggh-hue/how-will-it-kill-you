@@ -257,7 +257,7 @@
       color: #e2e8f0;
     }
 
-    /* Answer Box (Revealed vs GM Peek) */
+    /* Answer Box (Revealed vs Obscured GM Peek) */
     .answer-box {
       margin-top: 6px;
       padding: 14px;
@@ -276,6 +276,18 @@
       background: rgba(245, 158, 11, 0.08);
       border: 1px dashed rgba(245, 158, 11, 0.45);
       color: rgba(253, 230, 138, 0.9);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .answer-box.gm-peek #answerText {
+      transition: filter 0.2s ease;
+      display: inline-block;
+    }
+
+    .answer-box.gm-peek.obscured #answerText {
+      filter: blur(8px);
+      transition: filter 0.2s ease;
     }
 
     .answer-label {
@@ -572,7 +584,8 @@
       if (audioCtx.state === "suspended") audioCtx.resume();
     }
 
-function playDing() {
+    // Classic Game-Show Buzzer ("BZZZZT!")
+    function playDing() {
       if (!soundEnabled) return;
       initAudio();
       const now = audioCtx.currentTime;
@@ -630,7 +643,7 @@ function playDing() {
       if (soundEnabled) {
         initAudio();
         soundToggleBtn.textContent = "🔊 Sound On";
-        playDing(); // Quick test ding so you know audio is unlocked
+        playDing(); // Quick test buzz so you know audio is unlocked
       } else {
         soundToggleBtn.textContent = "🔇 Sound Off (Tap to Enable)";
       }
@@ -746,6 +759,18 @@ function playDing() {
     let selectedDeck = null;
     let deckPools = {};
     let currentState = { cardIndex: -1, deck: "", revealed: false, buzzer: null, scores: {} };
+    let gmPeekUnobscured = false;
+    let lastCardIndexForPeek = -1;
+
+    // Clicking the GM Peek box toggles blur on/off locally
+    answerBoxEl.addEventListener("click", () => {
+      if (!isGameMaster || !answerBoxEl.classList.contains("gm-peek")) return;
+      gmPeekUnobscured = !gmPeekUnobscured;
+      answerBoxEl.classList.toggle("obscured", !gmPeekUnobscured);
+      answerLabelEl.textContent = gmPeekUnobscured
+        ? "GM Peek — Tap to Hide"
+        : "GM Peek — Tap to Unobscure";
+    });
 
     // CSV Parser (handles commas & quotes inside cells)
     function parseCSV(text) {
@@ -898,7 +923,7 @@ function playDing() {
       const buzzer = state && state.buzzer ? state.buzzer : null;
       const scores = state && state.scores ? state.scores : {};
 
-      // Play "ding" once per new buzz-in
+      // Play buzzer once per new buzz-in
       if (buzzer && buzzer.ts && buzzer.ts !== lastBuzzerTs) {
         if (lastBuzzerTs !== null) playDing();
         lastBuzzerTs = buzzer.ts;
@@ -934,7 +959,7 @@ function playDing() {
           ? "Pick a deck above and tap Draw Card to start."
           : "Waiting for the Game Master to draw the first card...";
         cardPromptEl.classList.add("waiting-msg");
-        answerBoxEl.classList.remove("visible", "gm-peek");
+        answerBoxEl.classList.remove("visible", "gm-peek", "obscured");
         answerTextEl.textContent = "";
         if (isGameMaster) revealBtn.disabled = true;
         if (!isGameMaster) {
@@ -959,11 +984,17 @@ function playDing() {
         cardImageEl.classList.add("hidden");
       }
 
-      // Answer Box: Revealed to everyone OR dimmed GM Peek
+      // Reset GM Peek back to obscured whenever a new card is drawn
+      if (state.cardIndex !== lastCardIndexForPeek) {
+        gmPeekUnobscured = false;
+        lastCardIndexForPeek = state.cardIndex;
+      }
+
+      // Answer Box: Revealed to everyone OR obscured GM Peek
       if (state.revealed && card.answer) {
         answerTextEl.textContent = card.answer;
         answerLabelEl.textContent = "Answer";
-        answerBoxEl.classList.remove("gm-peek");
+        answerBoxEl.classList.remove("gm-peek", "obscured");
         answerBoxEl.classList.add("visible");
         if (isGameMaster) {
           revealBtn.textContent = "Hide Answer";
@@ -971,12 +1002,15 @@ function playDing() {
         }
       } else if (isGameMaster && card.answer) {
         answerTextEl.textContent = card.answer;
-        answerLabelEl.textContent = "GM Peek (Hidden from Players)";
+        answerLabelEl.textContent = gmPeekUnobscured
+          ? "GM Peek — Tap to Hide"
+          : "GM Peek — Tap to Unobscure";
         answerBoxEl.classList.add("visible", "gm-peek");
+        answerBoxEl.classList.toggle("obscured", !gmPeekUnobscured);
         revealBtn.textContent = "Reveal Answer";
         revealBtn.disabled = false;
       } else {
-        answerBoxEl.classList.remove("visible", "gm-peek");
+        answerBoxEl.classList.remove("visible", "gm-peek", "obscured");
         answerTextEl.textContent = "";
         if (isGameMaster) {
           revealBtn.textContent = "Reveal Answer";
