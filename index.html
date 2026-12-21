@@ -450,6 +450,9 @@
     <header>
       <h1>How Will It Kill You?</h1>
       <div id="modePill" class="mode-pill">Loading...</div>
+      <div style="margin-top:8px;">
+        <button id="soundToggleBtn" class="mini-btn" style="padding:5px 12px; border-radius:999px;">🔇 Sound Off (Tap to Enable)</button>
+      </div>
     </header>
 
     <div id="statusBar" class="status-bar">Loading card database...</div>
@@ -553,6 +556,67 @@
 
     // Detect Game Master Mode via ?mode=gm
     const isGameMaster = new URLSearchParams(window.location.search).get("mode") === "gm";
+
+    // Built-in Web Audio API sound effects (no external MP3 files needed)
+    let audioCtx = null;
+    let soundEnabled = false;
+    let lastBuzzerTs = null;
+    let lastRevealed = false;
+    const soundToggleBtn = document.getElementById("soundToggleBtn");
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+
+    function playDing() {
+      if (!soundEnabled) return;
+      initAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(1046.5, now); // High C6 bell tone
+      osc.frequency.exponentialRampToValueAtTime(1318.5, now + 0.06); // Slight ring up to E6
+      gain.gain.setValueAtTime(0.35, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.65);
+    }
+
+    function playRevealChime() {
+      if (!soundEnabled) return;
+      initAudio();
+      const now = audioCtx.currentTime;
+      [523.25, 659.25].forEach((freq, i) => { // C5 -> E5 two-note chime
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, now + i * 0.11);
+        gain.gain.setValueAtTime(0.22, now + i * 0.11);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.11 + 0.45);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + i * 0.11);
+        osc.stop(now + i * 0.11 + 0.45);
+      });
+    }
+
+    soundToggleBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      if (soundEnabled) {
+        initAudio();
+        soundToggleBtn.textContent = "🔊 Sound On";
+        playDing(); // Quick test ding so you know audio is unlocked
+      } else {
+        soundToggleBtn.textContent = "🔇 Sound Off (Tap to Enable)";
+      }
+    });
 
     // DOM Elements
     const modePillEl = document.getElementById("modePill");
@@ -816,6 +880,20 @@
       const buzzer = state && state.buzzer ? state.buzzer : null;
       const scores = state && state.scores ? state.scores : {};
 
+      // Play "ding" once per new buzz-in
+      if (buzzer && buzzer.ts && buzzer.ts !== lastBuzzerTs) {
+        if (lastBuzzerTs !== null) playDing();
+        lastBuzzerTs = buzzer.ts;
+      } else if (!buzzer) {
+        lastBuzzerTs = 0;
+      }
+
+      // Play chime once when the answer is revealed
+      if (state && state.revealed && !lastRevealed) {
+        playRevealChime();
+      }
+      lastRevealed = !!(state && state.revealed);
+
       // Buzzer banner
       if (buzzer && buzzer.name) {
         buzzerTextEl.textContent = `🚨 ${buzzer.name} buzzed in!`;
@@ -1005,4 +1083,3 @@
   </script>
 </body>
 </html>
-
