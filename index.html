@@ -712,6 +712,101 @@
       cursor: pointer;
     }
     .become-gm-btn:hover { background: rgba(245, 158, 11, 0.35); }
+    .crown-gm-wrap {
+      position: relative;
+      display: inline-flex;
+    }
+    .crown-gm-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      background: rgba(245, 158, 11, 0.22);
+      color: #fde68a;
+      border: 1px solid rgba(245, 158, 11, 0.65);
+      border-radius: 8px;
+      padding: 4px 10px;
+      height: 32px;
+      font-size: 1rem;
+      line-height: 1;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.08s ease;
+    }
+    .crown-gm-btn:hover { background: rgba(245, 158, 11, 0.38); }
+    .crown-gm-btn:active { transform: scale(0.96); }
+    .gm-picker-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1000;
+    }
+    .gm-picker-modal {
+      width: 100%;
+      max-width: 340px;
+      background: #1e293b;
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .gm-picker-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: #fde68a;
+    }
+    .gm-picker-close {
+      background: none;
+      border: none;
+      color: #94a3b8;
+      font-size: 1.25rem;
+      line-height: 1;
+      cursor: pointer;
+      padding: 2px 6px;
+    }
+    .gm-picker-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 55vh;
+      overflow-y: auto;
+    }
+    .gm-picker-item {
+      width: 100%;
+      text-align: left;
+      background: #0f172a;
+      border: 1px solid #334155;
+      color: #f8fafc;
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .gm-picker-item:hover {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: rgba(245, 158, 11, 0.65);
+    }
+    .gm-picker-empty {
+      text-align: center;
+      font-size: 0.88rem;
+      color: #94a3b8;
+      padding: 12px 0;
+    }
 
     .clear-buzz-btn {
       background: var(--warn);
@@ -971,6 +1066,7 @@
           <span class="layout-rect" aria-hidden="true"></span>
           <span id="layoutToggleLabel">Phone</span>
         </button>
+        <button id="crownGMBtn" class="crown-gm-btn hidden" title="Pick a new Game Master" aria-label="Pick a new Game Master">👑</button>
         <button id="becomeGMBtn" class="become-gm-btn hidden">👑 Become GM</button>
         <button id="timerBtn" class="timer-btn">⏱ 30s Timer</button>
       </div>
@@ -1079,6 +1175,17 @@
     <div id="challengeBar" class="challenge-bar">
       <button id="challengeBtn" class="challenge-btn">Challenge!</button>
       <button id="resetChallengesBtn" class="reset-challenges-btn hidden">Reset Challenges</button>
+    </div>
+  </div>
+
+  <!-- GM Picker Modal (opened by the crown button) -->
+  <div id="gmPickerBackdrop" class="gm-picker-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gmPickerTitle">
+    <div class="gm-picker-modal">
+      <div class="gm-picker-header">
+        <span id="gmPickerTitle">👑 Pick New Game Master</span>
+        <button id="gmPickerCloseBtn" class="gm-picker-close" aria-label="Close">×</button>
+      </div>
+      <div id="gmPickerList" class="gm-picker-list"></div>
     </div>
   </div>
 
@@ -1379,6 +1486,10 @@
     const challengeBtn = document.getElementById("challengeBtn");
     const resetChallengesBtn = document.getElementById("resetChallengesBtn");
     const becomeGMBtn = document.getElementById("becomeGMBtn");
+    const crownGMBtn = document.getElementById("crownGMBtn");
+    const gmPickerBackdrop = document.getElementById("gmPickerBackdrop");
+    const gmPickerCloseBtn = document.getElementById("gmPickerCloseBtn");
+    const gmPickerList = document.getElementById("gmPickerList");
 
     // GM Layout Mode (Phone vs Desktop)
     function applyGMLayout(mode) {
@@ -1420,6 +1531,7 @@
         gmResponsesListEl.classList.remove("hidden");
         clearResponsesBtn.classList.remove("hidden");
         becomeGMBtn.classList.add("hidden");
+        crownGMBtn.classList.remove("hidden");
         timerBtn.disabled = false;
         drawBtn.disabled = allCards.length === 0;
         freeResponseInput.placeholder = "Type your Game Master response...";
@@ -1445,6 +1557,8 @@
         timerBtn.disabled = true;
         freeResponseInput.placeholder = "Type your response...";
         // Show "Become GM" button only if no one is currently GM and this user has entered a name
+        crownGMBtn.classList.add("hidden");
+        gmPickerBackdrop.classList.add("hidden");
         becomeGMBtn.classList.toggle("hidden", !myKey || hasGM);
       }
       syncPlayerJoinUI();
@@ -1461,6 +1575,50 @@
       if (!playerName) return;
       const myKey = sanitizeKey(playerName);
       update(liveRef, { currentGM: myKey, updatedAt: Date.now() });
+    });
+
+    function openGMPicker() {
+      if (!isGameMaster) return;
+      const scores = (currentState && currentState.scores) || {};
+      const myKey = playerName ? sanitizeKey(playerName) : "";
+      const entries = Object.entries(scores)
+        .filter(([key, val]) => val && typeof val.name === "string" && key !== myKey)
+        .sort((a, b) => a[1].name.localeCompare(b[1].name, undefined, { sensitivity: "base" }));
+
+      gmPickerList.innerHTML = "";
+      if (entries.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "gm-picker-empty";
+        empty.textContent = "No other players have joined yet.";
+        gmPickerList.appendChild(empty);
+      } else {
+        entries.forEach(([key, data]) => {
+          const btn = document.createElement("button");
+          btn.className = "gm-picker-item";
+          const nameSpan = document.createElement("span");
+          nameSpan.textContent = data.name;
+          const badge = document.createElement("span");
+          badge.textContent = "👑 Make GM";
+          badge.style.fontSize = "0.78rem";
+          badge.style.color = "#fde68a";
+          btn.appendChild(nameSpan);
+          btn.appendChild(badge);
+          btn.addEventListener("click", () => {
+            gmPickerBackdrop.classList.add("hidden");
+            update(liveRef, { currentGM: key, updatedAt: Date.now() });
+          });
+          gmPickerList.appendChild(btn);
+        });
+      }
+      gmPickerBackdrop.classList.remove("hidden");
+    }
+
+    crownGMBtn.addEventListener("click", openGMPicker);
+    gmPickerCloseBtn.addEventListener("click", () => {
+      gmPickerBackdrop.classList.add("hidden");
+    });
+    gmPickerBackdrop.addEventListener("click", (e) => {
+      if (e.target === gmPickerBackdrop) gmPickerBackdrop.classList.add("hidden");
     });
 
     applyRoleUI(null);
