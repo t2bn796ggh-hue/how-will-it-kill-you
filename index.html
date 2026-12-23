@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1578,7 +1579,12 @@
     function renderScoreboard(scores, buzzer) {
       const entries = Object.entries(scores || {})
         .filter(([, val]) => val && typeof val.name === "string")
-        .sort((a, b) => (b[1].score || 0) - (a[1].score || 0));
+        .sort((a, b) => {
+          if (isGameMaster) {
+            return a[1].name.localeCompare(b[1].name, undefined, { sensitivity: "base" });
+          }
+          return (b[1].score || 0) - (a[1].score || 0);
+        });
 
       scoreListEl.innerHTML = "";
       if (entries.length === 0) {
