@@ -671,6 +671,12 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      cursor: pointer;
+      transition: color 0.15s ease;
+    }
+    .score-name:hover {
+      color: #93c5fd;
+      text-decoration: underline;
     }
 
     .score-value {
@@ -2080,6 +2086,12 @@
         const nameEl = document.createElement("span");
         nameEl.className = "score-name";
         nameEl.textContent = data.name;
+        nameEl.title = `Switch to playing as ${data.name}`;
+        nameEl.addEventListener("click", () => {
+          playerName = data.name;
+          localStorage.setItem("hwiky_player_name", playerName);
+          renderState(currentState);
+        });
 
         const valEl = document.createElement("span");
         valEl.className = "score-value";
@@ -2495,3 +2507,4 @@
   </script>
 </body>
 </html>
+
