@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -690,9 +689,9 @@
     const buzzerRef = ref(db, "liveState/buzzer");
     const scoresRef = ref(db, "liveState/scores");
 
-    // Your Google Sheet published CSV endpoint
+    // Your Google Sheet published CSV endpoint (export?format=csv preserves both text and numeric answers regardless of sort order)
     const SHEET_ID = "1UaUWV1o5ZEoXI_vzAuJePzTCqWggWsd1-gDdb6VbRaA";
-    const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=All%20Cards`;
+    const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=0`;
 
     // Detect Game Master Mode via ?mode=gm
     const isGameMaster = new URLSearchParams(window.location.search).get("mode") === "gm";
