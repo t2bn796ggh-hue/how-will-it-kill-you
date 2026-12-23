@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -451,6 +452,116 @@
       text-decoration: underline;
     }
 
+    /* Free Response Section */
+    .free-response {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .fr-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .fr-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .fr-input {
+      flex: 1;
+      background: #0f172a;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    .fr-input:focus { border-color: var(--secondary); }
+
+    .fr-submit-btn {
+      background: var(--secondary);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    .fr-submit-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .fr-status {
+      font-size: 0.8rem;
+      color: #34d399;
+      min-height: 1.1em;
+    }
+
+    .fr-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .fr-empty {
+      font-size: 0.88rem;
+      color: var(--muted);
+      text-align: center;
+      padding: 8px 0;
+    }
+
+    .fr-item {
+      background: #0f172a;
+      border: 1px solid #263244;
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .fr-item.gm-entry {
+      border-color: rgba(239, 68, 68, 0.55);
+      background: rgba(239, 68, 68, 0.08);
+    }
+
+    .fr-item-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: #93c5fd;
+    }
+
+    .fr-item.gm-entry .fr-item-meta {
+      color: #fca5a5;
+    }
+
+    .fr-item-text {
+      font-size: 0.95rem;
+      color: var(--text);
+      line-height: 1.4;
+      word-break: break-word;
+    }
+
     /* Scoreboard */
     .scoreboard {
       background: var(--card);
@@ -633,6 +744,22 @@
     <!-- Player only: Big Buzz-In Button -->
     <button id="buzzBtn" class="buzz-btn hidden" disabled>Buzz In!</button>
 
+    <!-- Shared: Free Response Section (Players + Game Master type; GM sees all submissions) -->
+    <section id="freeResponseBox" class="free-response">
+      <div class="fr-header">
+        <span>Free Response</span>
+        <button id="clearResponsesBtn" class="link-btn hidden">Clear Responses</button>
+      </div>
+      <div class="fr-row">
+        <input id="freeResponseInput" class="fr-input" type="text" maxlength="200" placeholder="Type your response..." />
+        <button id="submitResponseBtn" class="fr-submit-btn">Send</button>
+      </div>
+      <div id="freeResponseStatus" class="fr-status"></div>
+      <div id="gmResponsesList" class="fr-list hidden">
+        <div class="fr-empty">No responses yet for this card...</div>
+      </div>
+    </section>
+
     <!-- Game Master only: Controls -->
     <div id="gmControls" class="controls hidden">
       <button id="drawBtn" class="action-btn" disabled>Draw Card</button>
@@ -688,6 +815,7 @@
     const liveRef = ref(db, "liveState");
     const buzzerRef = ref(db, "liveState/buzzer");
     const scoresRef = ref(db, "liveState/scores");
+    const responsesRef = ref(db, "liveState/responses");
 
     // Your Google Sheet published CSV endpoint (export?format=csv preserves both text and numeric answers regardless of sort order)
     const SHEET_ID = "1UaUWV1o5ZEoXI_vzAuJePzTCqWggWsd1-gDdb6VbRaA";
@@ -878,6 +1006,11 @@
     const wrongBuzzBtn = document.getElementById("wrongBuzzBtn");
     const clearBuzzBtn = document.getElementById("clearBuzzBtn");
     const buzzBtn = document.getElementById("buzzBtn");
+    const freeResponseInput = document.getElementById("freeResponseInput");
+    const submitResponseBtn = document.getElementById("submitResponseBtn");
+    const freeResponseStatusEl = document.getElementById("freeResponseStatus");
+    const gmResponsesListEl = document.getElementById("gmResponsesList");
+    const clearResponsesBtn = document.getElementById("clearResponsesBtn");
     const deckBarEl = document.getElementById("deckBar");
     const cardDeckEl = document.getElementById("cardDeck");
     const cardCounterEl = document.getElementById("cardCounter");
@@ -915,6 +1048,9 @@
       wrongBuzzBtn.classList.remove("hidden");
       clearBuzzBtn.classList.remove("hidden");
       resetScoresBtn.classList.remove("hidden");
+      gmResponsesListEl.classList.remove("hidden");
+      clearResponsesBtn.classList.remove("hidden");
+      freeResponseInput.placeholder = "Type your Game Master response...";
     } else {
       modePillEl.textContent = "Player View — Live Sync";
       modePillEl.classList.add("player");
@@ -949,6 +1085,33 @@
         return { name: playerName, score: existing.score || 0 };
       });
     }
+
+    function submitFreeResponse() {
+      const text = freeResponseInput.value.trim();
+      if (!text) return;
+      if (!isGameMaster && !playerName) {
+        freeResponseStatusEl.textContent = "Enter your name above first to send a response.";
+        return;
+      }
+      const authorName = isGameMaster ? "Game Master" : playerName;
+      const key = isGameMaster ? "__gamemaster__" : sanitizeKey(playerName);
+
+      set(ref(db, `liveState/responses/${key}`), {
+        name: authorName,
+        text,
+        isGM: isGameMaster,
+        ts: Date.now()
+      }).then(() => {
+        freeResponseStatusEl.textContent = "Response sent!";
+      }).catch(err => {
+        freeResponseStatusEl.textContent = "Error sending response: " + err.message;
+      });
+    }
+
+    submitResponseBtn.addEventListener("click", submitFreeResponse);
+    freeResponseInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") submitFreeResponse();
+    });
 
     if (!isGameMaster) {
       joinBtn.addEventListener("click", joinGame);
@@ -988,6 +1151,7 @@
       eliminatedChoices: [],
       showChoices: true,
       timerEndAt: 0,
+      responses: {},
       scores: {}
     };
     let gmPeekUnobscured = false;
@@ -1081,6 +1245,7 @@
         eliminatedChoices: [],
         showChoices: true,
         timerEndAt: 0,
+        responses: null,
         updatedAt: Date.now()
       }).catch(err => {
         statusBarEl.textContent = "Firebase write error: " + err.message;
@@ -1172,6 +1337,56 @@
       });
     }
 
+    function renderResponses(responses) {
+      if (!isGameMaster) return;
+      const entries = Object.entries(responses || {})
+        .filter(([, val]) => val && typeof val.text === "string")
+        .sort((a, b) => {
+          // Put Game Master's own response at the top, then newest submissions
+          if (a[1].isGM !== b[1].isGM) return a[1].isGM ? -1 : 1;
+          return (a[1].ts || 0) - (b[1].ts || 0);
+        });
+
+      gmResponsesListEl.innerHTML = "";
+      if (entries.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "fr-empty";
+        empty.textContent = "No responses yet for this card...";
+        gmResponsesListEl.appendChild(empty);
+        return;
+      }
+
+      entries.forEach(([key, data]) => {
+        const item = document.createElement("div");
+        item.className = "fr-item" + (data.isGM ? " gm-entry" : "");
+
+        const meta = document.createElement("div");
+        meta.className = "fr-item-meta";
+
+        const author = document.createElement("span");
+        author.textContent = data.isGM ? "Game Master (You)" : (data.name || "Player");
+
+        const rmBtn = document.createElement("button");
+        rmBtn.className = "mini-btn remove";
+        rmBtn.textContent = "×";
+        rmBtn.title = "Delete response";
+        rmBtn.addEventListener("click", () => {
+          remove(ref(db, `liveState/responses/${key}`));
+        });
+
+        meta.appendChild(author);
+        meta.appendChild(rmBtn);
+
+        const body = document.createElement("div");
+        body.className = "fr-item-text";
+        body.textContent = data.text;
+
+        item.appendChild(meta);
+        item.appendChild(body);
+        gmResponsesListEl.appendChild(item);
+      });
+    }
+
     function renderScoreboard(scores, buzzer) {
       const entries = Object.entries(scores || {})
         .filter(([, val]) => val && typeof val.name === "string")
@@ -1240,9 +1455,18 @@
     function renderState(state) {
       const buzzer = state && state.buzzer ? state.buzzer : null;
       const scores = state && state.scores ? state.scores : {};
+      const responses = state && state.responses ? state.responses : {};
 
       // Sync 30s timer button & audio for everyone
       syncTimerUI(state && state.timerEndAt ? state.timerEndAt : 0);
+
+      // Clear local response input/status when a new card is drawn
+      if (!state || Object.keys(responses).length === 0) {
+        freeResponseStatusEl.textContent = "";
+      }
+
+      // Render Game Master's live list of all submitted free responses
+      renderResponses(responses);
 
       // Buzzer banner
       if (buzzer && buzzer.name) {
@@ -1294,9 +1518,11 @@
         // Always show multiple choice when card has options
         renderChoices(card, state);
 
-        // Reset GM Peek back to obscured whenever a new card is drawn
+        // Reset GM Peek & clear local input whenever a new card is drawn
         if (state.cardIndex !== lastCardIndexForPeek) {
           gmPeekUnobscured = false;
+          freeResponseInput.value = "";
+          freeResponseStatusEl.textContent = "";
           lastCardIndexForPeek = state.cardIndex;
         }
 
@@ -1403,6 +1629,12 @@
           selectedChoice: null,
           updatedAt: Date.now()
         });
+      });
+
+      clearResponsesBtn.addEventListener("click", () => {
+        remove(responsesRef);
+        freeResponseInput.value = "";
+        freeResponseStatusEl.textContent = "";
       });
 
       resetScoresBtn.addEventListener("click", () => {
