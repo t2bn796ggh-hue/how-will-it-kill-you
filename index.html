@@ -697,10 +697,9 @@
       cursor: pointer;
     }
 
-    .mini-btn.plus { background: rgba(16, 185, 129, 0.2); border-color: rgba(16, 185, 129, 0.5); color: #6ee7b7; }
+    .mini-btn.plus { background: rgba(16, 185, 129, 0.2); border-color: rgba(16, 185, 129, 0.5); color: #6ee7b7; padding: 8px 18px; font-size: 1.05rem; min-width: 56px; }
     .mini-btn.minus { background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
     .mini-btn.remove { color: #94a3b8; }
-    .mini-btn.make-gm { background: rgba(245, 158, 11, 0.18); border-color: rgba(245, 158, 11, 0.5); color: #fde68a; font-size: 0.72rem; }
     .become-gm-btn {
       background: rgba(245, 158, 11, 0.2);
       color: #fde68a;
@@ -2092,18 +2091,6 @@
           btns.appendChild(minusBtn);
           btns.appendChild(plusBtn);
 
-          const myKey = playerName ? sanitizeKey(playerName) : "";
-          if (key !== myKey) {
-            const gmBtn = document.createElement("button");
-            gmBtn.className = "mini-btn make-gm";
-            gmBtn.textContent = "Make GM";
-            gmBtn.title = `Hand Game Master role to ${data.name}`;
-            gmBtn.addEventListener("click", () => {
-              update(liveRef, { currentGM: key, updatedAt: Date.now() });
-            });
-            btns.appendChild(gmBtn);
-          }
-
           btns.appendChild(rmBtn);
           row.appendChild(btns);
         }
@@ -2436,4 +2423,3 @@
   </script>
 </body>
 </html>
-
