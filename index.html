@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -739,15 +738,15 @@
       height: 100%;
       display: grid;
       grid-template-columns: 1.35fr 1fr 0.85fr;
-      grid-template-rows: auto auto auto auto 1fr auto auto;
+      grid-template-rows: auto auto auto auto auto auto 1fr;
       grid-template-areas:
         "header header header"
         "status status status"
         "buzzer buzzer buzzer"
         "decks decks decks"
-        "card fr scores"
         "controls fr scores"
-        "subcontrols fr scores";
+        "subcontrols fr scores"
+        "card fr scores";
       gap: 10px 12px;
       align-content: stretch;
     }
@@ -886,6 +885,17 @@
     <!-- Game Master only: Deck Buttons -->
     <div id="deckBar" class="deck-bar hidden"></div>
 
+    <!-- Game Master only: Controls -->
+    <div id="gmControls" class="controls hidden">
+      <button id="drawBtn" class="action-btn" disabled>Draw Card</button>
+      <button id="revealBtn" class="action-btn" disabled>Reveal Answer</button>
+    </div>
+
+    <div id="gmSubControls" class="sub-controls hidden">
+      <span id="poolInfo"></span>
+      <button id="resetDeckBtn" class="link-btn">Reshuffle Current Deck</button>
+    </div>
+
     <!-- Shared Card Display -->
     <main class="card">
       <div class="card-meta">
@@ -927,16 +937,6 @@
       </div>
     </section>
 
-    <!-- Game Master only: Controls -->
-    <div id="gmControls" class="controls hidden">
-      <button id="drawBtn" class="action-btn" disabled>Draw Card</button>
-      <button id="revealBtn" class="action-btn" disabled>Reveal Answer</button>
-    </div>
-
-    <div id="gmSubControls" class="sub-controls hidden">
-      <span id="poolInfo"></span>
-      <button id="resetDeckBtn" class="link-btn">Reshuffle Current Deck</button>
-    </div>
 
     <!-- Shared: Live Scoreboard -->
     <section class="scoreboard">
