@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -703,17 +704,21 @@
     let timerInterval = null;
     let lastTimerEndAt = 0;
 
-    // Built-in Web Audio API sound effects (always ON by default)
+    // Built-in Web Audio API sound effects (always ON by default, wrapped in try/catch)
     let audioCtx = null;
     let lastBuzzerTs = null;
     let lastRevealed = false;
 
     function initAudio() {
-      if (!audioCtx) {
-        const AudioContext = window.AudioContext || window.webkitAudioContext;
-        audioCtx = new AudioContext();
+      try {
+        if (!audioCtx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContext();
+        }
+        if (audioCtx.state === "suspended") audioCtx.resume();
+      } catch (e) {
+        // Ignore audio errors so UI never breaks
       }
-      if (audioCtx.state === "suspended") audioCtx.resume();
     }
 
     // Auto-unlock browser audio on the first tap/click anywhere on the page
@@ -723,79 +728,93 @@
 
     // Classic Game-Show Buzzer ("BZZZZT!")
     function playDing() {
-      initAudio();
-      const now = audioCtx.currentTime;
-      const duration = 0.45;
+      try {
+        initAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const duration = 0.45;
 
-      [
-        { type: "sawtooth", freq: 110 },
-        { type: "square", freq: 114 }
-      ].forEach(({ type, freq }) => {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        const filter = audioCtx.createBiquadFilter();
+        [
+          { type: "sawtooth", freq: 110 },
+          { type: "square", freq: 114 }
+        ].forEach(({ type, freq }) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          const filter = audioCtx.createBiquadFilter();
 
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, now);
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
 
-        filter.type = "lowpass";
-        filter.frequency.setValueAtTime(900, now);
+          filter.type = "lowpass";
+          filter.frequency.setValueAtTime(900, now);
 
-        gain.gain.setValueAtTime(0.18, now);
-        gain.gain.setValueAtTime(0.18, now + duration - 0.06);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.setValueAtTime(0.18, now + duration - 0.06);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
-        osc.connect(filter);
-        filter.connect(gain);
-        gain.connect(audioCtx.destination);
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(audioCtx.destination);
 
-        osc.start(now);
-        osc.stop(now + duration);
-      });
+          osc.start(now);
+          osc.stop(now + duration);
+        });
+      } catch (e) {}
     }
 
     function playWrongBonk() {
-      initAudio();
-      const now = audioCtx.currentTime;
-      [185, 140].forEach((freq, i) => {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(freq, now + i * 0.14);
-        gain.gain.setValueAtTime(0.25, now + i * 0.14);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.25);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(now + i * 0.14);
-        osc.stop(now + i * 0.14 + 0.25);
-      });
+      try {
+        initAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        [185, 140].forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, now + i * 0.14);
+          gain.gain.setValueAtTime(0.25, now + i * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.25);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + i * 0.14);
+          osc.stop(now + i * 0.14 + 0.25);
+        });
+      } catch (e) {}
     }
 
     function playRevealChime() {
-      initAudio();
-      const now = audioCtx.currentTime;
-      [523.25, 659.25].forEach((freq, i) => {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(freq, now + i * 0.11);
-        gain.gain.setValueAtTime(0.22, now + i * 0.11);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.11 + 0.45);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(now + i * 0.11);
-        osc.stop(now + i * 0.11 + 0.45);
-      });
+      try {
+        initAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        [523.25, 659.25].forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, now + i * 0.11);
+          gain.gain.setValueAtTime(0.22, now + i * 0.11);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.11 + 0.45);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + i * 0.11);
+          osc.stop(now + i * 0.11 + 0.45);
+        });
+      } catch (e) {}
     }
 
     function stopTimerAudio() {
-      timerAudio.pause();
-      timerAudio.currentTime = 0;
+      try {
+        timerAudio.pause();
+        timerAudio.currentTime = 0;
+      } catch (e) {}
     }
 
     function startTimerAudio() {
-      timerAudio.currentTime = 0;
-      timerAudio.play().catch(() => {});
+      try {
+        timerAudio.currentTime = 0;
+        const p = timerAudio.play();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      } catch (e) {}
     }
 
     // Synced Timer UI update (runs on everyone's screen)
@@ -1226,20 +1245,6 @@
       // Sync 30s timer button & audio for everyone
       syncTimerUI(state && state.timerEndAt ? state.timerEndAt : 0);
 
-      // Play buzzer once per new buzz-in
-      if (buzzer && buzzer.ts && buzzer.ts !== lastBuzzerTs) {
-        if (lastBuzzerTs !== null) playDing();
-        lastBuzzerTs = buzzer.ts;
-      } else if (!buzzer) {
-        lastBuzzerTs = 0;
-      }
-
-      // Play chime once when the answer is revealed
-      if (state && state.revealed && !lastRevealed) {
-        playRevealChime();
-      }
-      lastRevealed = !!(state && state.revealed);
-
       // Buzzer banner
       if (buzzer && buzzer.name) {
         const pickedLabel = state && state.selectedChoice ? ` — Picked ${state.selectedChoice}` : "";
@@ -1271,74 +1276,86 @@
           buzzBtn.disabled = true;
           buzzBtn.textContent = "Buzz In!";
         }
-        return;
-      }
-
-      const card = allCards[state.cardIndex];
-      cardPromptEl.classList.remove("waiting-msg");
-      cardDeckEl.textContent = card.deck || "Card";
-      cardCounterEl.textContent = `#${state.cardIndex + 1}`;
-      cardTitleEl.textContent = card.title || "";
-      cardPromptEl.textContent = card.prompt || "";
-
-      if (card.imageUrl) {
-        cardImageEl.src = card.imageUrl;
-        cardImageEl.classList.remove("hidden");
       } else {
-        cardImageEl.src = "";
-        cardImageEl.classList.add("hidden");
-      }
+        const card = allCards[state.cardIndex];
+        cardPromptEl.classList.remove("waiting-msg");
+        cardDeckEl.textContent = card.deck || "Card";
+        cardCounterEl.textContent = `#${state.cardIndex + 1}`;
+        cardTitleEl.textContent = card.title || "";
+        cardPromptEl.textContent = card.prompt || "";
 
-      // Always show multiple choice when card has options
-      renderChoices(card, state);
-
-      // Reset GM Peek back to obscured whenever a new card is drawn
-      if (state.cardIndex !== lastCardIndexForPeek) {
-        gmPeekUnobscured = false;
-        lastCardIndexForPeek = state.cardIndex;
-      }
-
-      // Answer Box: Revealed to everyone OR obscured GM Peek
-      if (state.revealed && card.answer) {
-        answerTextEl.textContent = card.answer;
-        answerLabelEl.textContent = "Answer";
-        answerBoxEl.classList.remove("gm-peek", "obscured");
-        answerBoxEl.classList.add("visible");
-        if (isGameMaster) {
-          revealBtn.textContent = "Hide Answer";
-          revealBtn.disabled = false;
-        }
-      } else if (isGameMaster && card.answer) {
-        answerTextEl.textContent = card.answer;
-        answerLabelEl.textContent = gmPeekUnobscured
-          ? "GM Peek — Tap to Hide"
-          : "GM Peek — Tap to Unobscure";
-        answerBoxEl.classList.add("visible", "gm-peek");
-        answerBoxEl.classList.toggle("obscured", !gmPeekUnobscured);
-        revealBtn.textContent = "Reveal Answer";
-        revealBtn.disabled = false;
-      } else {
-        answerBoxEl.classList.remove("visible", "gm-peek", "obscured");
-        answerTextEl.textContent = "";
-        if (isGameMaster) {
-          revealBtn.textContent = "Reveal Answer";
-          revealBtn.disabled = !card.answer;
-        }
-      }
-
-      // Player Buzz Button state
-      if (!isGameMaster) {
-        if (!playerName) {
-          buzzBtn.disabled = true;
-          buzzBtn.textContent = "Enter your name above to buzz";
-        } else if (buzzer && buzzer.name) {
-          buzzBtn.disabled = true;
-          buzzBtn.textContent = buzzer.name === playerName ? "You Buzzed In!" : `Locked (${buzzer.name})`;
+        if (card.imageUrl) {
+          cardImageEl.src = card.imageUrl;
+          cardImageEl.classList.remove("hidden");
         } else {
-          buzzBtn.disabled = false;
-          buzzBtn.textContent = "Buzz In!";
+          cardImageEl.src = "";
+          cardImageEl.classList.add("hidden");
+        }
+
+        // Always show multiple choice when card has options
+        renderChoices(card, state);
+
+        // Reset GM Peek back to obscured whenever a new card is drawn
+        if (state.cardIndex !== lastCardIndexForPeek) {
+          gmPeekUnobscured = false;
+          lastCardIndexForPeek = state.cardIndex;
+        }
+
+        // Answer Box: Revealed to everyone OR obscured GM Peek
+        if (state.revealed && card.answer) {
+          answerTextEl.textContent = card.answer;
+          answerLabelEl.textContent = "Answer";
+          answerBoxEl.classList.remove("gm-peek", "obscured");
+          answerBoxEl.classList.add("visible");
+          if (isGameMaster) {
+            revealBtn.textContent = "Hide Answer";
+            revealBtn.disabled = false;
+          }
+        } else if (isGameMaster && card.answer) {
+          answerTextEl.textContent = card.answer;
+          answerLabelEl.textContent = gmPeekUnobscured
+            ? "GM Peek — Tap to Hide"
+            : "GM Peek — Tap to Unobscure";
+          answerBoxEl.classList.add("visible", "gm-peek");
+          answerBoxEl.classList.toggle("obscured", !gmPeekUnobscured);
+          revealBtn.textContent = "Reveal Answer";
+          revealBtn.disabled = false;
+        } else {
+          answerBoxEl.classList.remove("visible", "gm-peek", "obscured");
+          answerTextEl.textContent = "";
+          if (isGameMaster) {
+            revealBtn.textContent = "Reveal Answer";
+            revealBtn.disabled = !card.answer;
+          }
+        }
+
+        // Player Buzz Button state
+        if (!isGameMaster) {
+          if (!playerName) {
+            buzzBtn.disabled = true;
+            buzzBtn.textContent = "Enter your name above to buzz";
+          } else if (buzzer && buzzer.name) {
+            buzzBtn.disabled = true;
+            buzzBtn.textContent = buzzer.name === playerName ? "You Buzzed In!" : `Locked (${buzzer.name})`;
+          } else {
+            buzzBtn.disabled = false;
+            buzzBtn.textContent = "Buzz In!";
+          }
         }
       }
+
+      // Play sound effects AFTER UI updates so audio errors can never block rendering
+      if (buzzer && buzzer.ts && buzzer.ts !== lastBuzzerTs) {
+        if (lastBuzzerTs !== null) playDing();
+        lastBuzzerTs = buzzer.ts;
+      } else if (!buzzer) {
+        lastBuzzerTs = 0;
+      }
+
+      if (state && state.revealed && !lastRevealed) {
+        playRevealChime();
+      }
+      lastRevealed = !!(state && state.revealed);
     }
 
     // Game Master Actions
