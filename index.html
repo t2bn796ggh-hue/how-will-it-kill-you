@@ -731,6 +731,73 @@
       line-height: 1.5;
     }
 
+    /* Challenge Button Row (at the very bottom of Player & GM screens) */
+    .challenge-bar {
+      width: 100%;
+      display: flex;
+      gap: 10px;
+      margin-top: 6px;
+    }
+
+    .challenge-btn {
+      flex: 1;
+      border: 1px solid rgba(168, 85, 247, 0.65);
+      background: linear-gradient(135deg, #7e22ce, #581c87);
+      color: #f3e8ff;
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 1rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(126, 34, 206, 0.35);
+      transition: transform 0.08s ease, opacity 0.15s ease, background 0.15s ease;
+    }
+
+    .challenge-btn:active { transform: scale(0.98); }
+
+    .challenge-btn:disabled {
+      background: #334155;
+      border-color: #475569;
+      color: #94a3b8;
+      box-shadow: none;
+      cursor: not-allowed;
+      opacity: 0.7;
+    }
+
+    .reset-challenges-btn {
+      flex: 0.6;
+      border: 1px solid rgba(148, 163, 184, 0.45);
+      background: #1e293b;
+      color: #e2e8f0;
+      border-radius: 14px;
+      padding: 14px 12px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.08s ease;
+    }
+
+    .reset-challenges-btn:hover { background: #334155; }
+    .reset-challenges-btn:active { transform: scale(0.98); }
+
+    .challenge-banner {
+      background: rgba(168, 85, 247, 0.22);
+      border: 2px solid rgba(192, 132, 252, 0.8);
+      color: #f3e8ff;
+      border-radius: 14px;
+      padding: 10px 14px;
+      text-align: center;
+      font-weight: 800;
+      font-size: 0.95rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+    }
+
     .hidden { display: none !important; }
 
     /* =====================================================================
@@ -747,7 +814,7 @@
       height: 100%;
       display: grid;
       grid-template-columns: 1.35fr 1fr 0.85fr;
-      grid-template-rows: auto auto auto auto auto auto auto auto 1fr auto;
+      grid-template-rows: auto auto auto auto auto auto auto auto 1fr auto auto;
       grid-template-areas:
         "header header header"
         "status status status"
@@ -758,7 +825,8 @@
         "card fr scores"
         "buzz fr scores"
         ". fr scores"
-        "answer fr scores";
+        "answer fr scores"
+        "challenge challenge challenge";
       gap: 10px 12px;
       align-content: stretch;
     }
@@ -844,6 +912,16 @@
       padding: 10px 14px;
     }
 
+    body.desktop-mode #challengeBar {
+      grid-area: challenge;
+      margin-top: 0;
+    }
+
+    body.desktop-mode #challengeBar .challenge-btn,
+    body.desktop-mode #challengeBar .reset-challenges-btn {
+      padding: 10px 14px;
+    }
+
     body.desktop-mode #freeResponseBox {
       grid-area: fr;
       min-height: 0;
@@ -905,6 +983,12 @@
       <span id="buzzerText"></span>
       <button id="wrongBuzzBtn" class="wrong-buzz-btn hidden">Wrong (Allow Steal)</button>
       <button id="clearBuzzBtn" class="clear-buzz-btn hidden">Clear Buzzer</button>
+    </div>
+
+    <!-- Shared: Live Challenge Banner -->
+    <div id="challengeBanner" class="challenge-banner hidden">
+      <span id="challengeBannerText"></span>
+      <button id="dismissChallengeBtn" class="clear-buzz-btn hidden">Dismiss</button>
     </div>
 
     <!-- Game Master only: Deck Buttons -->
@@ -977,6 +1061,12 @@
       <span id="answerLabel" class="answer-label">Answer</span>
       <span id="answerText"></span>
     </div>
+
+    <!-- Shared: Challenge Button Bar (Very Bottom of Player & GM Screens) -->
+    <div id="challengeBar" class="challenge-bar">
+      <button id="challengeBtn" class="challenge-btn">Challenge!</button>
+      <button id="resetChallengesBtn" class="reset-challenges-btn hidden">Reset Challenges</button>
+    </div>
   </div>
 
   <!-- Custom timer audio (jeopardy.mp3 in same GitHub folder as index.html) -->
@@ -1014,6 +1104,7 @@
     const buzzerRef = ref(db, "liveState/buzzer");
     const scoresRef = ref(db, "liveState/scores");
     const responsesRef = ref(db, "liveState/responses");
+    const challengesRef = ref(db, "liveState/challengesUsed");
 
     // Your Google Sheet published CSV endpoint (export?format=csv preserves both text and numeric answers regardless of sort order)
     const SHEET_ID = "1UaUWV1o5ZEoXI_vzAuJePzTCqWggWsd1-gDdb6VbRaA";
@@ -1267,6 +1358,11 @@
     const resetDeckBtn = document.getElementById("resetDeckBtn");
     const scoreListEl = document.getElementById("scoreList");
     const resetScoresBtn = document.getElementById("resetScoresBtn");
+    const challengeBannerEl = document.getElementById("challengeBanner");
+    const challengeBannerTextEl = document.getElementById("challengeBannerText");
+    const dismissChallengeBtn = document.getElementById("dismissChallengeBtn");
+    const challengeBtn = document.getElementById("challengeBtn");
+    const resetChallengesBtn = document.getElementById("resetChallengesBtn");
 
     // GM Layout Mode (Phone vs Desktop)
     function applyGMLayout(mode) {
@@ -1297,6 +1393,8 @@
       wrongBuzzBtn.classList.remove("hidden");
       clearBuzzBtn.classList.remove("hidden");
       resetScoresBtn.classList.remove("hidden");
+      resetChallengesBtn.classList.remove("hidden");
+      dismissChallengeBtn.classList.remove("hidden");
       gmResponsesListEl.classList.remove("hidden");
       clearResponsesBtn.classList.remove("hidden");
       freeResponseInput.placeholder = "Type your Game Master response...";
@@ -1372,6 +1470,23 @@
           return; // Already locked by someone else
         }
         return { name: buzzerName, ts: Date.now() };
+      });
+    });
+
+    challengeBtn.addEventListener("click", () => {
+      const cName = isGameMaster ? "Game Master" : playerName;
+      if (!cName) return;
+      const cKey = isGameMaster ? "__gamemaster__" : sanitizeKey(cName);
+      const usedMap = (currentState && currentState.challengesUsed) || {};
+      if (usedMap[cKey]) return;
+
+      const updates = {
+        [`challengesUsed/${cKey}`]: true,
+        activeChallenge: { name: cName, ts: Date.now() },
+        updatedAt: Date.now()
+      };
+      update(liveRef, updates).catch(err => {
+        statusBarEl.textContent = "Firebase write error: " + err.message;
       });
     });
 
@@ -1776,6 +1891,30 @@
       const buzzer = state && state.buzzer ? state.buzzer : null;
       const scores = state && state.scores ? state.scores : {};
       const responses = state && state.responses ? state.responses : {};
+      const challengesUsed = state && state.challengesUsed ? state.challengesUsed : {};
+      const activeChallenge = state && state.activeChallenge ? state.activeChallenge : null;
+
+      // Sync Challenge button (once per game until GM resets)
+      const myChallengeName = isGameMaster ? "Game Master" : playerName;
+      const myChallengeKey = isGameMaster ? "__gamemaster__" : (playerName ? sanitizeKey(playerName) : "");
+      if (!myChallengeName) {
+        challengeBtn.disabled = true;
+        challengeBtn.textContent = "Enter name to Challenge";
+      } else if (myChallengeKey && challengesUsed[myChallengeKey]) {
+        challengeBtn.disabled = true;
+        challengeBtn.textContent = "Challenge Used";
+      } else {
+        challengeBtn.disabled = false;
+        challengeBtn.textContent = "Challenge!";
+      }
+
+      // Live Challenge Banner
+      if (activeChallenge && activeChallenge.name) {
+        challengeBannerTextEl.textContent = `🚩 ${activeChallenge.name} threw a Challenge!`;
+        challengeBannerEl.classList.remove("hidden");
+      } else {
+        challengeBannerEl.classList.add("hidden");
+      }
 
       // Sync 30s timer button & audio for everyone
       syncTimerUI(state && state.timerEndAt ? state.timerEndAt : 0);
@@ -1960,6 +2099,18 @@
         remove(responsesRef);
         freeResponseInput.value = "";
         freeResponseStatusEl.textContent = "";
+      });
+
+      dismissChallengeBtn.addEventListener("click", () => {
+        update(liveRef, { activeChallenge: null, updatedAt: Date.now() });
+      });
+
+      resetChallengesBtn.addEventListener("click", () => {
+        update(liveRef, {
+          challengesUsed: null,
+          activeChallenge: null,
+          updatedAt: Date.now()
+        });
       });
 
       resetScoresBtn.addEventListener("click", () => {
