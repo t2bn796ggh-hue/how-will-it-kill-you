@@ -1526,6 +1526,28 @@
       return name.trim().replace(/[.#$/\[\]]/g, "_");
     }
 
+    // State
+    let allCards = [];
+    let decks = [];
+    let selectedDeck = null;
+    let deckPools = {};
+    let currentState = {
+      cardIndex: -1,
+      deck: "",
+      revealed: false,
+      buzzer: null,
+      selectedChoice: null,
+      eliminatedChoices: [],
+      showChoices: true,
+      timerEndAt: 0,
+      responses: {},
+      scores: {}
+    };
+    let cardHistory = [];
+    let historyCursor = -1;
+    let gmPeekUnobscured = false;
+    let lastCardIndexForPeek = -1;
+
     // Dynamic UI switcher whenever currentGM changes in Firebase
     function applyRoleUI(currentGMKey) {
       const myKey = playerName ? sanitizeKey(playerName) : "";
@@ -1744,27 +1766,6 @@
       playerNameInput.focus();
     });
 
-    // State
-    let allCards = [];
-    let decks = [];
-    let selectedDeck = null;
-    let deckPools = {};
-    let currentState = {
-      cardIndex: -1,
-      deck: "",
-      revealed: false,
-      buzzer: null,
-      selectedChoice: null,
-      eliminatedChoices: [],
-      showChoices: true,
-      timerEndAt: 0,
-      responses: {},
-      scores: {}
-    };
-    let cardHistory = [];
-    let historyCursor = -1;
-    let gmPeekUnobscured = false;
-    let lastCardIndexForPeek = -1;
 
     // Clicking the GM Peek box toggles blur on/off locally
     answerBoxEl.addEventListener("click", () => {
@@ -2494,4 +2495,3 @@
   </script>
 </body>
 </html>
-
