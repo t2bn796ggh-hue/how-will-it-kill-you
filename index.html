@@ -700,6 +700,18 @@
     .mini-btn.plus { background: rgba(16, 185, 129, 0.2); border-color: rgba(16, 185, 129, 0.5); color: #6ee7b7; }
     .mini-btn.minus { background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
     .mini-btn.remove { color: #94a3b8; }
+    .mini-btn.make-gm { background: rgba(245, 158, 11, 0.18); border-color: rgba(245, 158, 11, 0.5); color: #fde68a; font-size: 0.72rem; }
+    .become-gm-btn {
+      background: rgba(245, 158, 11, 0.2);
+      color: #fde68a;
+      border: 1px solid rgba(245, 158, 11, 0.6);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .become-gm-btn:hover { background: rgba(245, 158, 11, 0.35); }
 
     .clear-buzz-btn {
       background: var(--warn);
@@ -959,6 +971,7 @@
           <span class="layout-rect" aria-hidden="true"></span>
           <span id="layoutToggleLabel">Phone</span>
         </button>
+        <button id="becomeGMBtn" class="become-gm-btn hidden">👑 Become GM</button>
         <button id="timerBtn" class="timer-btn">⏱ 30s Timer</button>
       </div>
     </header>
@@ -1110,8 +1123,10 @@
     const SHEET_ID = "1UaUWV1o5ZEoXI_vzAuJePzTCqWggWsd1-gDdb6VbRaA";
     const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=0`;
 
-    // Detect Game Master Mode via ?mode=gm
-    const isGameMaster = new URLSearchParams(window.location.search).get("mode") === "gm";
+    // Dynamic Game Master role (stored in Firebase under liveState/currentGM)
+    // Optional ?mode=gm still works to auto-claim GM on load if no one holds it yet.
+    const urlRequestsGM = new URLSearchParams(window.location.search).get("mode") === "gm";
+    let isGameMaster = false;
 
     // Timer Settings
     const TIMER_DURATION_MS = 30000;
@@ -1363,6 +1378,7 @@
     const dismissChallengeBtn = document.getElementById("dismissChallengeBtn");
     const challengeBtn = document.getElementById("challengeBtn");
     const resetChallengesBtn = document.getElementById("resetChallengesBtn");
+    const becomeGMBtn = document.getElementById("becomeGMBtn");
 
     // GM Layout Mode (Phone vs Desktop)
     function applyGMLayout(mode) {
@@ -1381,40 +1397,75 @@
       return name.trim().replace(/[.#$/\[\]]/g, "_");
     }
 
-    // Configure UI for GM vs Player
-    if (isGameMaster) {
-      modePillEl.textContent = "Game Master Mode";
-      modePillEl.classList.add("gm");
-      layoutToggleBtn.classList.remove("hidden");
-      deckBarEl.classList.remove("hidden");
-      gmControlsEl.classList.remove("hidden");
-      gmSubControlsEl.classList.remove("hidden");
-      buzzBtn.classList.remove("hidden");
-      wrongBuzzBtn.classList.remove("hidden");
-      clearBuzzBtn.classList.remove("hidden");
-      resetScoresBtn.classList.remove("hidden");
-      resetChallengesBtn.classList.remove("hidden");
-      dismissChallengeBtn.classList.remove("hidden");
-      gmResponsesListEl.classList.remove("hidden");
-      clearResponsesBtn.classList.remove("hidden");
-      freeResponseInput.placeholder = "Type your Game Master response...";
+    // Dynamic UI switcher whenever currentGM changes in Firebase
+    function applyRoleUI(currentGMKey) {
+      const myKey = playerName ? sanitizeKey(playerName) : "";
+      const hasGM = !!currentGMKey;
+      isGameMaster = !!(myKey && currentGMKey === myKey);
 
-      const savedLayout = localStorage.getItem("hwiky_gm_layout") || "phone";
-      applyGMLayout(savedLayout);
-      layoutToggleBtn.addEventListener("click", () => {
-        const nextMode = document.body.classList.contains("desktop-mode") ? "phone" : "desktop";
-        applyGMLayout(nextMode);
-      });
-    } else {
-      modePillEl.textContent = "Player View — Live Sync";
-      modePillEl.classList.add("player");
-      buzzBtn.classList.remove("hidden");
-      timerBtn.disabled = true; // Visible to everyone, only GM can activate
+      modePillEl.classList.remove("gm", "player");
+      if (isGameMaster) {
+        modePillEl.textContent = `Game Master (${playerName})`;
+        modePillEl.classList.add("gm");
+        layoutToggleBtn.classList.remove("hidden");
+        deckBarEl.classList.remove("hidden");
+        gmControlsEl.classList.remove("hidden");
+        gmSubControlsEl.classList.remove("hidden");
+        buzzBtn.classList.remove("hidden");
+        wrongBuzzBtn.classList.remove("hidden");
+        clearBuzzBtn.classList.remove("hidden");
+        resetScoresBtn.classList.remove("hidden");
+        resetChallengesBtn.classList.remove("hidden");
+        dismissChallengeBtn.classList.remove("hidden");
+        gmResponsesListEl.classList.remove("hidden");
+        clearResponsesBtn.classList.remove("hidden");
+        becomeGMBtn.classList.add("hidden");
+        timerBtn.disabled = false;
+        drawBtn.disabled = allCards.length === 0;
+        freeResponseInput.placeholder = "Type your Game Master response...";
+
+        const savedLayout = localStorage.getItem("hwiky_gm_layout") || "phone";
+        applyGMLayout(savedLayout);
+      } else {
+        modePillEl.textContent = hasGM ? "Player View — Live Sync" : "Player View — No GM Yet";
+        modePillEl.classList.add("player");
+        document.body.classList.remove("desktop-mode");
+        layoutToggleBtn.classList.add("hidden");
+        deckBarEl.classList.add("hidden");
+        gmControlsEl.classList.add("hidden");
+        gmSubControlsEl.classList.add("hidden");
+        buzzBtn.classList.remove("hidden");
+        wrongBuzzBtn.classList.add("hidden");
+        clearBuzzBtn.classList.add("hidden");
+        resetScoresBtn.classList.add("hidden");
+        resetChallengesBtn.classList.add("hidden");
+        dismissChallengeBtn.classList.add("hidden");
+        gmResponsesListEl.classList.add("hidden");
+        clearResponsesBtn.classList.add("hidden");
+        timerBtn.disabled = true;
+        freeResponseInput.placeholder = "Type your response...";
+        // Show "Become GM" button only if no one is currently GM and this user has entered a name
+        becomeGMBtn.classList.toggle("hidden", !myKey || hasGM);
+      }
       syncPlayerJoinUI();
     }
 
+    // Wire layout toggle & Become GM once (they check isGameMaster / state on click)
+    layoutToggleBtn.addEventListener("click", () => {
+      if (!isGameMaster) return;
+      const nextMode = document.body.classList.contains("desktop-mode") ? "phone" : "desktop";
+      applyGMLayout(nextMode);
+    });
+
+    becomeGMBtn.addEventListener("click", () => {
+      if (!playerName) return;
+      const myKey = sanitizeKey(playerName);
+      update(liveRef, { currentGM: myKey, updatedAt: Date.now() });
+    });
+
+    applyRoleUI(null);
+
     function syncPlayerJoinUI() {
-      if (isGameMaster) return;
       if (playerName) {
         joinBoxEl.classList.add("hidden");
         playerBadgeEl.classList.remove("hidden");
@@ -1438,6 +1489,10 @@
         }
         return { name: playerName, score: existing.score || 0 };
       });
+      if (urlRequestsGM && !(currentState && currentState.currentGM)) {
+        update(liveRef, { currentGM: key, updatedAt: Date.now() });
+      }
+      applyRoleUI(currentState ? currentState.currentGM : null);
     }
 
     function submitFreeResponse() {
@@ -1447,8 +1502,8 @@
         freeResponseStatusEl.textContent = "Enter your name above first to send a response.";
         return;
       }
-      const authorName = isGameMaster ? "Game Master" : playerName;
-      const key = isGameMaster ? "__gamemaster__" : sanitizeKey(playerName);
+      const authorName = playerName;
+      const key = sanitizeKey(playerName);
 
       set(ref(db, `liveState/responses/${key}`), {
         name: authorName,
@@ -1463,7 +1518,7 @@
     }
 
     buzzBtn.addEventListener("click", () => {
-      const buzzerName = isGameMaster ? "Game Master" : playerName;
+      const buzzerName = playerName || (isGameMaster ? "Game Master" : "");
       if (!buzzerName || !currentState || currentState.cardIndex < 0) return;
       runTransaction(buzzerRef, (current) => {
         if (current && current.name) {
@@ -1474,9 +1529,9 @@
     });
 
     challengeBtn.addEventListener("click", () => {
-      const cName = isGameMaster ? "Game Master" : playerName;
+      const cName = playerName || (isGameMaster ? "Game Master" : "");
       if (!cName) return;
-      const cKey = isGameMaster ? "__gamemaster__" : sanitizeKey(cName);
+      const cKey = sanitizeKey(cName);
       const usedMap = (currentState && currentState.challengesUsed) || {};
       if (usedMap[cKey]) return;
 
@@ -1495,21 +1550,17 @@
       if (e.key === "Enter") submitFreeResponse();
     });
 
-    if (!isGameMaster) {
-      joinBtn.addEventListener("click", joinGame);
-      playerNameInput.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") joinGame();
-      });
-      changeNameBtn.addEventListener("click", () => {
-        playerNameInput.value = playerName;
-        playerName = "";
-        localStorage.removeItem("hwiky_player_name");
-        syncPlayerJoinUI();
-        playerNameInput.focus();
-      });
-
-      // (Moved below to support both Players and Game Master)
-    }
+    joinBtn.addEventListener("click", joinGame);
+    playerNameInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") joinGame();
+    });
+    changeNameBtn.addEventListener("click", () => {
+      playerNameInput.value = playerName;
+      playerName = "";
+      localStorage.removeItem("hwiky_player_name");
+      applyRoleUI(currentState ? currentState.currentGM : null);
+      playerNameInput.focus();
+    });
 
     // State
     let allCards = [];
@@ -1610,7 +1661,7 @@
       prevBtn.disabled = historyCursor <= 0;
     }
 
-    function pushCardToLive(cardIdx) {
+    function pushCardToLive(cardIdx, extraUpdates = {}) {
       update(liveRef, {
         cardIndex: cardIdx,
         deck: allCards[cardIdx].deck,
@@ -1622,7 +1673,10 @@
         timerEndAt: 0,
         correctTs: null,
         responses: null,
-        updatedAt: Date.now()
+        cardHistory,
+        historyCursor,
+        updatedAt: Date.now(),
+        ...extraUpdates
       }).catch(err => {
         statusBarEl.textContent = "Firebase write error: " + err.message;
       });
@@ -1647,7 +1701,7 @@
       historyCursor = cardHistory.length - 1;
       updatePoolInfo();
       updatePrevBtnState();
-      pushCardToLive(nextIndex);
+      pushCardToLive(nextIndex, { [`deckPools/${sanitizeKey(selectedDeck)}`]: deckPools[selectedDeck] });
     }
 
     function goPrevCard() {
@@ -1691,7 +1745,7 @@
       }
 
       choicesBoxEl.classList.remove("hidden");
-      const myName = isGameMaster ? "Game Master" : playerName;
+      const myName = playerName;
       const isMyTurn = myName && buzzer && buzzer.name === myName;
 
       if (selected) {
@@ -1751,7 +1805,7 @@
               const nowTs = Date.now();
               updates.correctTs = nowTs;
               updates.revealed = true;
-              const pName = isGameMaster ? "Game Master" : playerName;
+              const pName = playerName;
               const pKey = sanitizeKey(pName);
               runTransaction(ref(db, `liveState/scores/${pKey}`), (existing) => {
                 if (existing === null) return { name: pName, score: 1 };
@@ -1879,6 +1933,19 @@
 
           btns.appendChild(minusBtn);
           btns.appendChild(plusBtn);
+
+          const myKey = playerName ? sanitizeKey(playerName) : "";
+          if (key !== myKey) {
+            const gmBtn = document.createElement("button");
+            gmBtn.className = "mini-btn make-gm";
+            gmBtn.textContent = "Make GM";
+            gmBtn.title = `Hand Game Master role to ${data.name}`;
+            gmBtn.addEventListener("click", () => {
+              update(liveRef, { currentGM: key, updatedAt: Date.now() });
+            });
+            btns.appendChild(gmBtn);
+          }
+
           btns.appendChild(rmBtn);
           row.appendChild(btns);
         }
@@ -1888,6 +1955,27 @@
     }
 
     function renderState(state) {
+      const currentGMKey = state && state.currentGM ? state.currentGM : null;
+      applyRoleUI(currentGMKey);
+
+      if (state && Array.isArray(state.cardHistory)) {
+        cardHistory = [...state.cardHistory];
+      }
+      if (state && typeof state.historyCursor === "number") {
+        historyCursor = state.historyCursor;
+      }
+      if (state && state.deckPools && selectedDeck) {
+        const poolKey = sanitizeKey(selectedDeck);
+        if (Array.isArray(state.deckPools[poolKey])) {
+          deckPools[selectedDeck] = [...state.deckPools[poolKey]];
+        }
+      }
+      updatePrevBtnState();
+      updatePoolInfo();
+      if (isGameMaster && deckBarEl.children.length === 0 && allCards.length > 0) {
+        renderDeckButtons();
+      }
+
       const buzzer = state && state.buzzer ? state.buzzer : null;
       const scores = state && state.scores ? state.scores : {};
       const responses = state && state.responses ? state.responses : {};
@@ -1895,8 +1983,8 @@
       const activeChallenge = state && state.activeChallenge ? state.activeChallenge : null;
 
       // Sync Challenge button (once per game until GM resets)
-      const myChallengeName = isGameMaster ? "Game Master" : playerName;
-      const myChallengeKey = isGameMaster ? "__gamemaster__" : (playerName ? sanitizeKey(playerName) : "");
+      const myChallengeName = playerName;
+      const myChallengeKey = playerName ? sanitizeKey(playerName) : "";
       if (!myChallengeName) {
         challengeBtn.disabled = true;
         challengeBtn.textContent = "Enter name to Challenge";
@@ -2012,7 +2100,7 @@
         }
 
         // Buzz Button state (Players + Game Master)
-        const myBuzzName = isGameMaster ? "Game Master" : playerName;
+        const myBuzzName = playerName;
         if (!myBuzzName) {
           buzzBtn.disabled = true;
           buzzBtn.textContent = "Enter your name above to buzz";
@@ -2046,91 +2134,97 @@
       lastRevealed = !!(state && state.revealed);
     }
 
-    // Game Master Actions
-    if (isGameMaster) {
-      timerBtn.addEventListener("click", () => {
-        const currentlyActive = currentState && currentState.timerEndAt && currentState.timerEndAt > Date.now();
-        update(liveRef, {
-          timerEndAt: currentlyActive ? 0 : Date.now() + TIMER_DURATION_MS,
-          updatedAt: Date.now()
-        }).catch(err => {
-          statusBarEl.textContent = "Firebase write error: " + err.message;
-        });
+    // Game Master Actions (always attached, guarded by current isGameMaster status)
+    timerBtn.addEventListener("click", () => {
+      if (!isGameMaster) return;
+      const currentlyActive = currentState && currentState.timerEndAt && currentState.timerEndAt > Date.now();
+      update(liveRef, {
+        timerEndAt: currentlyActive ? 0 : Date.now() + TIMER_DURATION_MS,
+        updatedAt: Date.now()
+      }).catch(err => {
+        statusBarEl.textContent = "Firebase write error: " + err.message;
       });
+    });
 
-      prevBtn.addEventListener("click", goPrevCard);
-      drawBtn.addEventListener("click", drawNextCard);
+    prevBtn.addEventListener("click", goPrevCard);
+    drawBtn.addEventListener("click", drawNextCard);
 
-      revealBtn.addEventListener("click", () => {
-        if (currentState.cardIndex < 0) return;
-        update(liveRef, {
-          revealed: !currentState.revealed,
-          updatedAt: Date.now()
-        }).catch(err => {
-          statusBarEl.textContent = "Firebase write error: " + err.message;
-        });
+    revealBtn.addEventListener("click", () => {
+      if (!isGameMaster || currentState.cardIndex < 0) return;
+      update(liveRef, {
+        revealed: !currentState.revealed,
+        updatedAt: Date.now()
+      }).catch(err => {
+        statusBarEl.textContent = "Firebase write error: " + err.message;
       });
+    });
 
-      wrongBuzzBtn.addEventListener("click", () => {
-        playWrongBonk();
-        const eliminated = Array.isArray(currentState.eliminatedChoices)
-          ? [...currentState.eliminatedChoices]
-          : [];
-        if (currentState.selectedChoice && !eliminated.includes(currentState.selectedChoice)) {
-          eliminated.push(currentState.selectedChoice);
-        }
-        update(liveRef, {
-          buzzer: null,
-          selectedChoice: null,
-          eliminatedChoices: eliminated,
-          updatedAt: Date.now()
-        });
+    wrongBuzzBtn.addEventListener("click", () => {
+      if (!isGameMaster) return;
+      playWrongBonk();
+      const eliminated = Array.isArray(currentState.eliminatedChoices)
+        ? [...currentState.eliminatedChoices]
+        : [];
+      if (currentState.selectedChoice && !eliminated.includes(currentState.selectedChoice)) {
+        eliminated.push(currentState.selectedChoice);
+      }
+      update(liveRef, {
+        buzzer: null,
+        selectedChoice: null,
+        eliminatedChoices: eliminated,
+        updatedAt: Date.now()
       });
+    });
 
-      clearBuzzBtn.addEventListener("click", () => {
-        update(liveRef, {
-          buzzer: null,
-          selectedChoice: null,
-          updatedAt: Date.now()
-        });
+    clearBuzzBtn.addEventListener("click", () => {
+      if (!isGameMaster) return;
+      update(liveRef, {
+        buzzer: null,
+        selectedChoice: null,
+        updatedAt: Date.now()
       });
+    });
 
-      clearResponsesBtn.addEventListener("click", () => {
-        remove(responsesRef);
-        freeResponseInput.value = "";
-        freeResponseStatusEl.textContent = "";
-      });
+    clearResponsesBtn.addEventListener("click", () => {
+      if (!isGameMaster) return;
+      remove(responsesRef);
+      freeResponseInput.value = "";
+      freeResponseStatusEl.textContent = "";
+    });
 
-      dismissChallengeBtn.addEventListener("click", () => {
-        update(liveRef, { activeChallenge: null, updatedAt: Date.now() });
-      });
+    dismissChallengeBtn.addEventListener("click", () => {
+      if (!isGameMaster) return;
+      update(liveRef, { activeChallenge: null, updatedAt: Date.now() });
+    });
 
-      resetChallengesBtn.addEventListener("click", () => {
-        update(liveRef, {
-          challengesUsed: null,
-          activeChallenge: null,
-          updatedAt: Date.now()
-        });
+    resetChallengesBtn.addEventListener("click", () => {
+      if (!isGameMaster) return;
+      update(liveRef, {
+        challengesUsed: null,
+        activeChallenge: null,
+        updatedAt: Date.now()
       });
+    });
 
-      resetScoresBtn.addEventListener("click", () => {
-        const scores = currentState.scores || {};
-        const updates = {};
-        Object.keys(scores).forEach(k => {
-          updates[`${k}/score`] = 0;
-        });
-        if (Object.keys(updates).length > 0) {
-          update(scoresRef, updates);
-        }
+    resetScoresBtn.addEventListener("click", () => {
+      if (!isGameMaster) return;
+      const scores = currentState.scores || {};
+      const updates = {};
+      Object.keys(scores).forEach(k => {
+        updates[`${k}/score`] = 0;
       });
+      if (Object.keys(updates).length > 0) {
+        update(scoresRef, updates);
+      }
+    });
 
-      resetDeckBtn.addEventListener("click", () => {
-        if (!selectedDeck) return;
-        refillPool(selectedDeck);
-        updatePoolInfo();
-        statusBarEl.textContent = `Reshuffled "${selectedDeck}"!`;
-      });
-    }
+    resetDeckBtn.addEventListener("click", () => {
+      if (!isGameMaster || !selectedDeck) return;
+      refillPool(selectedDeck);
+      updatePoolInfo();
+      update(liveRef, { [`deckPools/${sanitizeKey(selectedDeck)}`]: deckPools[selectedDeck], updatedAt: Date.now() });
+      statusBarEl.textContent = `Reshuffled "${selectedDeck}"!`;
+    });
 
     // Load Sheet Data & Start Live Listener
     async function init() {
@@ -2184,3 +2278,4 @@
   </script>
 </body>
 </html>
+
