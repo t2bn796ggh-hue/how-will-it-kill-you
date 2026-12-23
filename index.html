@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -472,8 +471,9 @@
     .action-btn:active { transform: scale(0.98); }
     .action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
-    #drawBtn { background: var(--accent); color: #fff; }
-    #revealBtn { background: var(--success); color: #052e16; }
+    #prevBtn { background: var(--warn); color: #0f172a; flex: 0.5; }
+    #drawBtn { background: var(--accent); color: #fff; flex: 1; }
+    #revealBtn { background: var(--success); color: #052e16; flex: 1; }
 
     .sub-controls {
       display: flex;
@@ -888,7 +888,8 @@
 
     <!-- Game Master only: Controls -->
     <div id="gmControls" class="controls hidden">
-      <button id="drawBtn" class="action-btn" disabled>Draw Card</button>
+      <button id="prevBtn" class="action-btn" disabled>Prev Card</button>
+      <button id="drawBtn" class="action-btn" disabled>Next Card</button>
       <button id="revealBtn" class="action-btn" disabled>Reveal Answer</button>
     </div>
 
@@ -1195,6 +1196,7 @@
     const answerTextEl = document.getElementById("answerText");
     const gmControlsEl = document.getElementById("gmControls");
     const gmSubControlsEl = document.getElementById("gmSubControls");
+    const prevBtn = document.getElementById("prevBtn");
     const drawBtn = document.getElementById("drawBtn");
     const revealBtn = document.getElementById("revealBtn");
     const poolInfoEl = document.getElementById("poolInfo");
@@ -1343,6 +1345,8 @@
       responses: {},
       scores: {}
     };
+    let cardHistory = [];
+    let historyCursor = -1;
     let gmPeekUnobscured = false;
     let lastCardIndexForPeek = -1;
 
@@ -1418,16 +1422,15 @@
       poolInfoEl.textContent = `${selectedDeck}: ${remaining} of ${total} left before reshuffle`;
     }
 
-    function drawNextCard() {
-      if (!isGameMaster || !selectedDeck) return;
-      if (!deckPools[selectedDeck] || deckPools[selectedDeck].length === 0) {
-        refillPool(selectedDeck);
-      }
-      const nextIndex = deckPools[selectedDeck].pop();
-      updatePoolInfo();
+    function updatePrevBtnState() {
+      if (!isGameMaster) return;
+      prevBtn.disabled = historyCursor <= 0;
+    }
+
+    function pushCardToLive(cardIdx) {
       update(liveRef, {
-        cardIndex: nextIndex,
-        deck: allCards[nextIndex].deck,
+        cardIndex: cardIdx,
+        deck: allCards[cardIdx].deck,
         revealed: false,
         buzzer: null,
         selectedChoice: null,
@@ -1439,6 +1442,35 @@
       }).catch(err => {
         statusBarEl.textContent = "Firebase write error: " + err.message;
       });
+    }
+
+    function drawNextCard() {
+      if (!isGameMaster || !selectedDeck) return;
+
+      // If the GM stepped back with Previous Card, step forward through history first
+      if (historyCursor < cardHistory.length - 1) {
+        historyCursor++;
+        updatePrevBtnState();
+        pushCardToLive(cardHistory[historyCursor]);
+        return;
+      }
+
+      if (!deckPools[selectedDeck] || deckPools[selectedDeck].length === 0) {
+        refillPool(selectedDeck);
+      }
+      const nextIndex = deckPools[selectedDeck].pop();
+      cardHistory.push(nextIndex);
+      historyCursor = cardHistory.length - 1;
+      updatePoolInfo();
+      updatePrevBtnState();
+      pushCardToLive(nextIndex);
+    }
+
+    function goPrevCard() {
+      if (!isGameMaster || historyCursor <= 0) return;
+      historyCursor--;
+      updatePrevBtnState();
+      pushCardToLive(cardHistory[historyCursor]);
     }
 
     function renderDeckButtons() {
@@ -1789,6 +1821,7 @@
         });
       });
 
+      prevBtn.addEventListener("click", goPrevCard);
       drawBtn.addEventListener("click", drawNextCard);
 
       revealBtn.addEventListener("click", () => {
