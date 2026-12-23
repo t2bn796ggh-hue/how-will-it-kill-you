@@ -812,6 +812,38 @@
       color: #94a3b8;
       padding: 12px 0;
     }
+    .switch-modal-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 6px;
+    }
+    .switch-allow-btn {
+      flex: 1;
+      background: var(--success);
+      color: #052e16;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-weight: 800;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .switch-deny-btn {
+      flex: 1;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-weight: 800;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .switch-modal-body {
+      font-size: 0.95rem;
+      color: #e2e8f0;
+      line-height: 1.45;
+    }
 
     .clear-buzz-btn {
       background: var(--warn);
@@ -1212,6 +1244,20 @@
     </div>
   </div>
 
+  <!-- Switch Name Approval Modal -->
+  <div id="switchRequestBackdrop" class="gm-picker-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="switchRequestTitle">
+    <div class="gm-picker-modal">
+      <div class="gm-picker-header">
+        <span id="switchRequestTitle">🔄 Switch Request</span>
+      </div>
+      <div id="switchRequestBody" class="switch-modal-body"></div>
+      <div class="switch-modal-actions">
+        <button id="switchAllowBtn" class="switch-allow-btn">Allow</button>
+        <button id="switchDenyBtn" class="switch-deny-btn">Deny</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Custom timer audio (jeopardy.mp3 in same GitHub folder as index.html) -->
   <audio id="timerAudio" src="./jeopardy.mp3" preload="auto"></audio>
   <!-- Custom player buzz-in audio (buzzer.mp3 in same GitHub folder as index.html) -->
@@ -1514,6 +1560,10 @@
     const gmPickerBackdrop = document.getElementById("gmPickerBackdrop");
     const gmPickerCloseBtn = document.getElementById("gmPickerCloseBtn");
     const gmPickerList = document.getElementById("gmPickerList");
+    const switchRequestBackdrop = document.getElementById("switchRequestBackdrop");
+    const switchRequestBody = document.getElementById("switchRequestBody");
+    const switchAllowBtn = document.getElementById("switchAllowBtn");
+    const switchDenyBtn = document.getElementById("switchDenyBtn");
 
     // GM Layout Mode (Phone vs Desktop)
     function applyGMLayout(mode) {
@@ -1528,6 +1578,13 @@
 
     // Player Identity (stored locally on device)
     let playerName = localStorage.getItem("hwiky_player_name") || "";
+    let sessionId = sessionStorage.getItem("hwiky_session_id");
+    if (!sessionId) {
+      sessionId = "s_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+      sessionStorage.setItem("hwiky_session_id", sessionId);
+    }
+    let pendingSwitchKey = null; // playerKey this browser is waiting to switch into
+    let activeIncomingSwitchKey = null; // playerKey for the modal currently shown on this browser
     function sanitizeKey(name) {
       return name.trim().replace(/[.#$/\[\]]/g, "_");
     }
@@ -1670,6 +1727,41 @@
       if (e.target === gmPickerBackdrop) gmPickerBackdrop.classList.add("hidden");
     });
 
+    switchAllowBtn.addEventListener("click", () => {
+      if (!activeIncomingSwitchKey) return;
+      const targetKey = activeIncomingSwitchKey;
+      const req = (currentState && currentState.switchRequests && currentState.switchRequests[targetKey]) || null;
+      switchRequestBackdrop.classList.add("hidden");
+      activeIncomingSwitchKey = null;
+      if (!req) return;
+
+      const updates = {
+        [`activeSessions/${targetKey}`]: req.requesterSession,
+        [`switchRequests/${targetKey}`]: { ...req, status: "approved", ts: Date.now() },
+        updatedAt: Date.now()
+      };
+      update(liveRef, updates);
+
+      // Sign this browser out locally since it handed the name over
+      playerName = "";
+      localStorage.removeItem("hwiky_player_name");
+      applyRoleUI(currentState ? currentState.currentGM : null);
+    });
+
+    switchDenyBtn.addEventListener("click", () => {
+      if (!activeIncomingSwitchKey) return;
+      const targetKey = activeIncomingSwitchKey;
+      const req = (currentState && currentState.switchRequests && currentState.switchRequests[targetKey]) || null;
+      switchRequestBackdrop.classList.add("hidden");
+      activeIncomingSwitchKey = null;
+      if (!req) return;
+
+      update(liveRef, {
+        [`switchRequests/${targetKey}`]: { ...req, status: "denied", ts: Date.now() },
+        updatedAt: Date.now()
+      });
+    });
+
     applyRoleUI(null);
 
     function syncPlayerJoinUI() {
@@ -1696,6 +1788,7 @@
         }
         return { name: playerName, score: existing.score || 0 };
       });
+      update(liveRef, { [`activeSessions/${key}`]: sessionId, updatedAt: Date.now() });
       if (urlRequestsGM && !(currentState && currentState.currentGM)) {
         update(liveRef, { currentGM: key, updatedAt: Date.now() });
       }
@@ -1762,9 +1855,16 @@
       if (e.key === "Enter") joinGame();
     });
     changeNameBtn.addEventListener("click", () => {
+      const oldKey = playerName ? sanitizeKey(playerName) : "";
+      const changeUpdates = { updatedAt: Date.now() };
       if (isGameMaster) {
-        update(liveRef, { currentGM: null, updatedAt: Date.now() });
+        changeUpdates.currentGM = null;
       }
+      if (oldKey) {
+        changeUpdates[`activeSessions/${oldKey}`] = null;
+        changeUpdates[`switchRequests/${oldKey}`] = null;
+      }
+      update(liveRef, changeUpdates);
       playerNameInput.value = playerName;
       playerName = "";
       localStorage.removeItem("hwiky_player_name");
@@ -1921,6 +2021,57 @@
     }
 
     function renderChoices(card, state) {
+      // Ensure our current session claims our name if unclaimed
+      const activeSessions = (state && state.activeSessions) || {};
+      const myKeyForSession = playerName ? sanitizeKey(playerName) : "";
+      if (myKeyForSession && !activeSessions[myKeyForSession] && state && state.scores && state.scores[myKeyForSession]) {
+        update(liveRef, { [`activeSessions/${myKeyForSession}`]: sessionId });
+      }
+
+      // Handle incoming switch request modal if someone wants to take OUR name
+      const switchRequests = (state && state.switchRequests) || {};
+      if (myKeyForSession && switchRequests[myKeyForSession]) {
+        const incoming = switchRequests[myKeyForSession];
+        if (incoming.status === "pending" && incoming.requesterSession !== sessionId) {
+          activeIncomingSwitchKey = myKeyForSession;
+          switchRequestBody.textContent = `${incoming.requesterName || "Someone"} wants to switch to playing as ${playerName}. Allow?`;
+          switchRequestBackdrop.classList.remove("hidden");
+        } else if (activeIncomingSwitchKey === myKeyForSession && incoming.status !== "pending") {
+          switchRequestBackdrop.classList.add("hidden");
+          activeIncomingSwitchKey = null;
+        }
+      } else if (activeIncomingSwitchKey) {
+        switchRequestBackdrop.classList.add("hidden");
+        activeIncomingSwitchKey = null;
+      }
+
+      // Handle our own outgoing switch request (approved or denied)
+      if (pendingSwitchKey && switchRequests[pendingSwitchKey]) {
+        const myReq = switchRequests[pendingSwitchKey];
+        if (myReq.requesterSession === sessionId) {
+          if (myReq.status === "approved") {
+            const targetName = myReq.targetName || pendingSwitchKey;
+            const prevKey = playerName ? sanitizeKey(playerName) : "";
+            const clearUpdates = { [`switchRequests/${pendingSwitchKey}`]: null, updatedAt: Date.now() };
+            if (prevKey && prevKey !== pendingSwitchKey && activeSessions[prevKey] === sessionId) {
+              clearUpdates[`activeSessions/${prevKey}`] = null;
+            }
+            pendingSwitchKey = null;
+            playerName = targetName;
+            localStorage.setItem("hwiky_player_name", playerName);
+            statusBarEl.textContent = `Switched to playing as ${playerName}!`;
+            update(liveRef, clearUpdates);
+            applyRoleUI(currentGMKey);
+          } else if (myReq.status === "denied") {
+            const deniedKey = pendingSwitchKey;
+            const targetName = myReq.targetName || "that player";
+            pendingSwitchKey = null;
+            statusBarEl.textContent = `${targetName} denied the switch request.`;
+            update(liveRef, { [`switchRequests/${deniedKey}`]: null, updatedAt: Date.now() });
+          }
+        }
+      }
+
       const buzzer = state && state.buzzer ? state.buzzer : null;
       const options = card && Array.isArray(card.options) ? card.options : [];
       const eliminated = Array.isArray(state && state.eliminatedChoices) ? state.eliminatedChoices : [];
@@ -2083,14 +2234,46 @@
         const row = document.createElement("div");
         row.className = "score-row" + (buzzer && buzzer.name === data.name ? " buzzed" : "");
 
+        const currentGMKey = currentState && currentState.currentGM ? currentState.currentGM : null;
+        const isRowGM = !!(currentGMKey && key === currentGMKey);
+
         const nameEl = document.createElement("span");
         nameEl.className = "score-name";
-        nameEl.textContent = data.name;
+        nameEl.textContent = isRowGM ? `👑 ${data.name}` : data.name;
         nameEl.title = `Switch to playing as ${data.name}`;
         nameEl.addEventListener("click", () => {
-          playerName = data.name;
-          localStorage.setItem("hwiky_player_name", playerName);
-          renderState(currentState);
+          const myCurrentKey = playerName ? sanitizeKey(playerName) : "";
+          if (key === myCurrentKey) return;
+
+          const activeSessions = (currentState && currentState.activeSessions) || {};
+          const ownerSession = activeSessions[key];
+
+          // If no other browser session currently owns this name, switch immediately
+          if (!ownerSession || ownerSession === sessionId) {
+            const updates = { [`activeSessions/${key}`]: sessionId, updatedAt: Date.now() };
+            if (myCurrentKey && activeSessions[myCurrentKey] === sessionId) {
+              updates[`activeSessions/${myCurrentKey}`] = null;
+            }
+            playerName = data.name;
+            localStorage.setItem("hwiky_player_name", playerName);
+            update(liveRef, updates);
+            renderState(currentState);
+            return;
+          }
+
+          // Otherwise, ask the currently logged-in owner for permission via Firebase
+          pendingSwitchKey = key;
+          statusBarEl.textContent = `Waiting for ${data.name} to approve switching to their name...`;
+          update(liveRef, {
+            [`switchRequests/${key}`]: {
+              targetName: data.name,
+              requesterName: playerName || "Someone",
+              requesterSession: sessionId,
+              status: "pending",
+              ts: Date.now()
+            },
+            updatedAt: Date.now()
+          });
         });
 
         const valEl = document.createElement("span");
@@ -2157,6 +2340,57 @@
       updatePoolInfo();
       if (isGameMaster && deckBarEl.children.length === 0 && allCards.length > 0) {
         renderDeckButtons();
+      }
+
+      // Ensure our current session claims our name if unclaimed
+      const activeSessions = (state && state.activeSessions) || {};
+      const myKeyForSession = playerName ? sanitizeKey(playerName) : "";
+      if (myKeyForSession && !activeSessions[myKeyForSession] && state && state.scores && state.scores[myKeyForSession]) {
+        update(liveRef, { [`activeSessions/${myKeyForSession}`]: sessionId });
+      }
+
+      // Handle incoming switch request modal if someone wants to take OUR name
+      const switchRequests = (state && state.switchRequests) || {};
+      if (myKeyForSession && switchRequests[myKeyForSession]) {
+        const incoming = switchRequests[myKeyForSession];
+        if (incoming.status === "pending" && incoming.requesterSession !== sessionId) {
+          activeIncomingSwitchKey = myKeyForSession;
+          switchRequestBody.textContent = `${incoming.requesterName || "Someone"} wants to switch to playing as ${playerName}. Allow?`;
+          switchRequestBackdrop.classList.remove("hidden");
+        } else if (activeIncomingSwitchKey === myKeyForSession && incoming.status !== "pending") {
+          switchRequestBackdrop.classList.add("hidden");
+          activeIncomingSwitchKey = null;
+        }
+      } else if (activeIncomingSwitchKey) {
+        switchRequestBackdrop.classList.add("hidden");
+        activeIncomingSwitchKey = null;
+      }
+
+      // Handle our own outgoing switch request (approved or denied)
+      if (pendingSwitchKey && switchRequests[pendingSwitchKey]) {
+        const myReq = switchRequests[pendingSwitchKey];
+        if (myReq.requesterSession === sessionId) {
+          if (myReq.status === "approved") {
+            const targetName = myReq.targetName || pendingSwitchKey;
+            const prevKey = playerName ? sanitizeKey(playerName) : "";
+            const clearUpdates = { [`switchRequests/${pendingSwitchKey}`]: null, updatedAt: Date.now() };
+            if (prevKey && prevKey !== pendingSwitchKey && activeSessions[prevKey] === sessionId) {
+              clearUpdates[`activeSessions/${prevKey}`] = null;
+            }
+            pendingSwitchKey = null;
+            playerName = targetName;
+            localStorage.setItem("hwiky_player_name", playerName);
+            statusBarEl.textContent = `Switched to playing as ${playerName}!`;
+            update(liveRef, clearUpdates);
+            applyRoleUI(currentGMKey);
+          } else if (myReq.status === "denied") {
+            const deniedKey = pendingSwitchKey;
+            const targetName = myReq.targetName || "that player";
+            pendingSwitchKey = null;
+            statusBarEl.textContent = `${targetName} denied the switch request.`;
+            update(liveRef, { [`switchRequests/${deniedKey}`]: null, updatedAt: Date.now() });
+          }
+        }
       }
 
       const buzzer = state && state.buzzer ? state.buzzer : null;
@@ -2507,4 +2741,3 @@
   </script>
 </body>
 </html>
-
