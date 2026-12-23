@@ -888,6 +888,22 @@
     .reset-challenges-btn:hover { background: #334155; }
     .reset-challenges-btn:active { transform: scale(0.98); }
 
+    .new-game-btn {
+      flex: 0.35;
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      background: rgba(127, 29, 29, 0.65);
+      color: #fee2e2;
+      border-radius: 14px;
+      padding: 14px 12px;
+      font-size: 1.2rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.08s ease;
+    }
+
+    .new-game-btn:hover { background: rgba(185, 28, 28, 0.85); }
+    .new-game-btn:active { transform: scale(0.98); }
+
     .challenge-banner {
       background: rgba(168, 85, 247, 0.22);
       border: 2px solid rgba(192, 132, 252, 0.8);
@@ -1024,7 +1040,8 @@
     }
 
     body.desktop-mode #challengeBar .challenge-btn,
-    body.desktop-mode #challengeBar .reset-challenges-btn {
+    body.desktop-mode #challengeBar .reset-challenges-btn,
+    body.desktop-mode #challengeBar .new-game-btn {
       padding: 10px 14px;
     }
 
@@ -1174,6 +1191,7 @@
     <div id="challengeBar" class="challenge-bar">
       <button id="challengeBtn" class="challenge-btn">Challenge!</button>
       <button id="resetChallengesBtn" class="reset-challenges-btn hidden">Reset Challenges</button>
+      <button id="newGameBtn" class="new-game-btn hidden" title="New Game (reset scores, challenges, buzzer, responses & reshuffle deck)" aria-label="New Game">☠️</button>
     </div>
   </div>
 
@@ -1484,6 +1502,7 @@
     const dismissChallengeBtn = document.getElementById("dismissChallengeBtn");
     const challengeBtn = document.getElementById("challengeBtn");
     const resetChallengesBtn = document.getElementById("resetChallengesBtn");
+    const newGameBtn = document.getElementById("newGameBtn");
     const becomeGMBtn = document.getElementById("becomeGMBtn");
     const crownGMBtn = document.getElementById("crownGMBtn");
     const gmPickerBackdrop = document.getElementById("gmPickerBackdrop");
@@ -1526,6 +1545,7 @@
         clearBuzzBtn.classList.remove("hidden");
         resetScoresBtn.classList.remove("hidden");
         resetChallengesBtn.classList.remove("hidden");
+        newGameBtn.classList.remove("hidden");
         dismissChallengeBtn.classList.remove("hidden");
         gmResponsesListEl.classList.remove("hidden");
         clearResponsesBtn.classList.remove("hidden");
@@ -1550,6 +1570,7 @@
         clearBuzzBtn.classList.add("hidden");
         resetScoresBtn.classList.add("hidden");
         resetChallengesBtn.classList.add("hidden");
+        newGameBtn.classList.add("hidden");
         dismissChallengeBtn.classList.add("hidden");
         gmResponsesListEl.classList.add("hidden");
         clearResponsesBtn.classList.add("hidden");
@@ -2361,6 +2382,52 @@
       if (Object.keys(updates).length > 0) {
         update(scoresRef, updates);
       }
+    });
+
+    newGameBtn.addEventListener("click", () => {
+      if (!isGameMaster) return;
+      if (!confirm("Start a new game? This keeps the current players & GM, resets all scores to 0, clears challenges, buzzer & responses, and reshuffles the deck.")) {
+        return;
+      }
+
+      const poolName = selectedDeck || "All Decks";
+      refillPool(poolName);
+      cardHistory = [];
+      historyCursor = -1;
+      updatePoolInfo();
+      updatePrevBtnState();
+
+      const updates = {
+        cardIndex: -1,
+        deck: "",
+        revealed: false,
+        buzzer: null,
+        selectedChoice: null,
+        eliminatedChoices: [],
+        showChoices: true,
+        timerEndAt: 0,
+        correctTs: null,
+        responses: null,
+        challengesUsed: null,
+        activeChallenge: null,
+        cardHistory: null,
+        historyCursor: -1,
+        [`deckPools/${sanitizeKey(poolName)}`]: deckPools[poolName],
+        updatedAt: Date.now()
+      };
+
+      const scores = currentState.scores || {};
+      Object.keys(scores).forEach(k => {
+        updates[`scores/${k}/score`] = 0;
+      });
+
+      freeResponseInput.value = "";
+      freeResponseStatusEl.textContent = "";
+      update(liveRef, updates).then(() => {
+        statusBarEl.textContent = `New game started! Scores reset and "${poolName}" reshuffled.`;
+      }).catch(err => {
+        statusBarEl.textContent = "Firebase write error: " + err.message;
+      });
     });
 
     resetDeckBtn.addEventListener("click", () => {
