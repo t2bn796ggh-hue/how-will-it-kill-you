@@ -258,7 +258,7 @@
       color: #e2e8f0;
     }
 
-    /* Multiple Choice Options (auto-revealed after buzz-in) */
+    /* Multiple Choice Options (always visible for GM and live-synced players) */
     .choices-box {
       display: flex;
       flex-direction: column;
@@ -577,7 +577,7 @@
       <img id="cardImage" class="card-image hidden" alt="Card clue" />
       <div id="cardPrompt" class="card-prompt waiting-msg">Waiting for the Game Master to draw the first card...</div>
 
-      <!-- Multiple Choice Options (auto-reveal after buzz-in if card has options in Columns F-I) -->
+      <!-- Multiple Choice Options (always visible when card has options in Columns F-I) -->
       <div id="choicesBox" class="choices-box hidden">
         <span id="choicesHint" class="choices-hint">Multiple Choice</span>
         <div id="choicesList"></div>
@@ -869,7 +869,7 @@
       buzzer: null,
       selectedChoice: null,
       eliminatedChoices: [],
-      showChoices: false,
+      showChoices: true,
       scores: {}
     };
     let gmPeekUnobscured = false;
@@ -972,9 +972,9 @@
       const options = card && Array.isArray(card.options) ? card.options : [];
       const eliminated = Array.isArray(state && state.eliminatedChoices) ? state.eliminatedChoices : [];
       const selected = state ? state.selectedChoice : null;
-      const hasActiveOrPriorBuzz = !!(buzzer && buzzer.name) || eliminated.length > 0 || !!selected || (state && state.revealed);
 
-      if (options.length === 0 || !hasActiveOrPriorBuzz) {
+      // Always show multiple-choice options when the card has them (including before buzz-in)
+      if (options.length === 0) {
         choicesBoxEl.classList.add("hidden");
         choicesListEl.innerHTML = "";
         return;
@@ -989,8 +989,12 @@
         choicesHintEl.textContent = "Your turn — Tap your answer:";
       } else if (buzzer && buzzer.name) {
         choicesHintEl.textContent = `Waiting for ${buzzer.name} to choose...`;
-      } else {
+      } else if (eliminated.length > 0) {
         choicesHintEl.textContent = "Buzz in to steal a remaining choice!";
+      } else {
+        choicesHintEl.textContent = isGameMaster
+          ? "Multiple Choice (visible to all players)"
+          : "Multiple Choice — Buzz in to answer!";
       }
 
       choicesListEl.innerHTML = "";
@@ -1160,7 +1164,7 @@
         cardImageEl.classList.add("hidden");
       }
 
-      // Auto-reveal multiple choice after buzz-in
+      // Always show multiple choice when card has options
       renderChoices(card, state);
 
       // Reset GM Peek back to obscured whenever a new card is drawn
@@ -1228,6 +1232,7 @@
           buzzer: null,
           selectedChoice: null,
           eliminatedChoices: [],
+          showChoices: true,
           updatedAt: Date.now()
         }).catch(err => {
           statusBarEl.textContent = "Firebase write error: " + err.message;
