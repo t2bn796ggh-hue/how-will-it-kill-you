@@ -947,6 +947,27 @@
       poolInfoEl.textContent = `${selectedDeck}: ${remaining} of ${total} left before reshuffle`;
     }
 
+    function drawNextCard() {
+      if (!isGameMaster || !selectedDeck) return;
+      if (!deckPools[selectedDeck] || deckPools[selectedDeck].length === 0) {
+        refillPool(selectedDeck);
+      }
+      const nextIndex = deckPools[selectedDeck].pop();
+      updatePoolInfo();
+      update(liveRef, {
+        cardIndex: nextIndex,
+        deck: allCards[nextIndex].deck,
+        revealed: false,
+        buzzer: null,
+        selectedChoice: null,
+        eliminatedChoices: [],
+        showChoices: true,
+        updatedAt: Date.now()
+      }).catch(err => {
+        statusBarEl.textContent = "Firebase write error: " + err.message;
+      });
+    }
+
     function renderDeckButtons() {
       if (!isGameMaster) return;
       deckBarEl.innerHTML = "";
@@ -961,7 +982,7 @@
           }
           document.querySelectorAll(".deck-btn").forEach(b => b.classList.remove("active"));
           btn.classList.add("active");
-          updatePoolInfo();
+          drawNextCard();
         });
         deckBarEl.appendChild(btn);
       });
@@ -1136,7 +1157,7 @@
         cardImageEl.classList.add("hidden");
         choicesBoxEl.classList.add("hidden");
         cardPromptEl.textContent = isGameMaster
-          ? "Pick a deck above and tap Draw Card to start."
+          ? "Pick a deck above to draw a card automatically."
           : "Waiting for the Game Master to draw the first card...";
         cardPromptEl.classList.add("waiting-msg");
         answerBoxEl.classList.remove("visible", "gm-peek", "obscured");
@@ -1218,26 +1239,7 @@
 
     // Game Master Actions
     if (isGameMaster) {
-      drawBtn.addEventListener("click", () => {
-        if (!selectedDeck) return;
-        if (!deckPools[selectedDeck] || deckPools[selectedDeck].length === 0) {
-          refillPool(selectedDeck);
-        }
-        const nextIndex = deckPools[selectedDeck].pop();
-        updatePoolInfo();
-        update(liveRef, {
-          cardIndex: nextIndex,
-          deck: allCards[nextIndex].deck,
-          revealed: false,
-          buzzer: null,
-          selectedChoice: null,
-          eliminatedChoices: [],
-          showChoices: true,
-          updatedAt: Date.now()
-        }).catch(err => {
-          statusBarEl.textContent = "Firebase write error: " + err.message;
-        });
-      });
+      drawBtn.addEventListener("click", drawNextCard);
 
       revealBtn.addEventListener("click", () => {
         if (currentState.cardIndex < 0) return;
