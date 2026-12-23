@@ -24,7 +24,8 @@
 
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: var(--bg);
+      background: linear-gradient(rgba(15, 23, 42, 0.62), rgba(15, 23, 42, 0.78)), url("./graveyard-bg.jpg") no-repeat center center fixed;
+      background-size: cover;
       color: var(--text);
       min-height: 100vh;
       display: flex;
@@ -169,7 +170,8 @@
 
     /* Join Box (Player) */
     .join-box {
-      background: var(--card);
+      background: rgba(30, 41, 59, 0.92);
+      backdrop-filter: blur(4px);
       border: 1px solid var(--card-border);
       border-radius: 14px;
       padding: 14px;
@@ -246,9 +248,10 @@
 
     .buzz-btn {
       width: 100%;
+      margin-top: -4px;
       border: none;
       border-radius: 16px;
-      padding: 20px;
+      padding: 18px;
       font-size: 1.35rem;
       font-weight: 900;
       letter-spacing: 0.06em;
@@ -298,15 +301,15 @@
 
     /* Card */
     .card {
-      background: var(--card);
+      background: rgba(30, 41, 59, 0.92);
       border: 1px solid var(--card-border);
       border-radius: 18px;
       padding: 20px;
-      min-height: 220px;
       display: flex;
       flex-direction: column;
       gap: 12px;
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(4px);
     }
 
     .card-meta {
@@ -499,7 +502,8 @@
 
     /* Free Response Section */
     .free-response {
-      background: var(--card);
+      background: rgba(30, 41, 59, 0.92);
+      backdrop-filter: blur(4px);
       border: 1px solid var(--card-border);
       border-radius: 16px;
       padding: 16px;
@@ -609,7 +613,8 @@
 
     /* Scoreboard */
     .scoreboard {
-      background: var(--card);
+      background: rgba(30, 41, 59, 0.92);
+      backdrop-filter: blur(4px);
       border: 1px solid var(--card-border);
       border-radius: 16px;
       padding: 16px;
@@ -742,7 +747,7 @@
       height: 100%;
       display: grid;
       grid-template-columns: 1.35fr 1fr 0.85fr;
-      grid-template-rows: auto auto auto auto auto auto 1fr auto auto;
+      grid-template-rows: auto auto auto auto auto auto auto auto 1fr auto;
       grid-template-areas:
         "header header header"
         "status status status"
@@ -752,6 +757,7 @@
         "subcontrols fr scores"
         "card fr scores"
         "buzz fr scores"
+        ". fr scores"
         "answer fr scores";
       gap: 10px 12px;
       align-content: stretch;
@@ -804,6 +810,7 @@
     body.desktop-mode main.card {
       grid-area: card;
       min-height: 0;
+      max-height: 46vh;
       padding: 16px;
       overflow-y: auto;
     }
@@ -936,11 +943,6 @@
     <!-- Shared: Big Buzz-In Button (Players + Game Master) -->
     <button id="buzzBtn" class="buzz-btn hidden" disabled>Buzz In!</button>
 
-    <!-- Shared Answer Box (Revealed to all, or GM Peek below Buzz In) -->
-    <div id="answerBox" class="answer-box">
-      <span id="answerLabel" class="answer-label">Answer</span>
-      <span id="answerText"></span>
-    </div>
 
     <!-- Shared: Free Response Section (Players + Game Master type; GM sees all submissions) -->
     <section id="freeResponseBox" class="free-response">
@@ -969,6 +971,12 @@
         <div class="score-empty">Waiting for players to join...</div>
       </div>
     </section>
+
+    <!-- Shared Answer Box (Revealed to all, or GM Peek below Buzz In) -->
+    <div id="answerBox" class="answer-box">
+      <span id="answerLabel" class="answer-label">Answer</span>
+      <span id="answerText"></span>
+    </div>
   </div>
 
   <!-- Custom timer audio (jeopardy.mp3 in same GitHub folder as index.html) -->
