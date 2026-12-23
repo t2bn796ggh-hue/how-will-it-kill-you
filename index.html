@@ -981,6 +981,8 @@
 
   <!-- Custom timer audio (jeopardy.mp3 in same GitHub folder as index.html) -->
   <audio id="timerAudio" src="./jeopardy.mp3" preload="auto"></audio>
+  <!-- Custom player buzz-in audio (buzzer.mp3 in same GitHub folder as index.html) -->
+  <audio id="buzzerAudio" src="./buzzer.mp3" preload="auto"></audio>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
@@ -1024,6 +1026,7 @@
     const TIMER_DURATION_MS = 30000;
     const timerBtn = document.getElementById("timerBtn");
     const timerAudio = document.getElementById("timerAudio");
+    const buzzerAudio = document.getElementById("buzzerAudio");
     let timerInterval = null;
     let lastTimerEndAt = 0;
 
@@ -1050,7 +1053,20 @@
       initAudio();
     }, { once: true });
 
-    // Classic Game-Show Buzzer ("BZZZZT!")
+    // Custom MP3 sound when a player or the Game Master buzzes in
+    function playBuzzerSound() {
+      try {
+        buzzerAudio.currentTime = 0;
+        const p = buzzerAudio.play();
+        if (p && typeof p.catch === "function") {
+          p.catch(() => playDing());
+        }
+      } catch (e) {
+        playDing();
+      }
+    }
+
+    // Classic synth buzzer/bell used when the 30s timer runs out (and as fallback)
     function playDing() {
       try {
         initAudio();
@@ -1189,7 +1205,6 @@
             timerBtn.textContent = "⏱ 30s Timer";
             stopTimerAudio();
             if (lastTimerEndAt === endAt) {
-              playDing();
               lastTimerEndAt = 0;
             }
             return;
@@ -1873,7 +1888,7 @@
 
       // Play sound effects AFTER UI updates so audio errors can never block rendering
       if (buzzer && buzzer.ts && buzzer.ts !== lastBuzzerTs) {
-        if (lastBuzzerTs !== null) playDing();
+        if (lastBuzzerTs !== null) playBuzzerSound();
         lastBuzzerTs = buzzer.ts;
       } else if (!buzzer) {
         lastBuzzerTs = 0;
