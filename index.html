@@ -407,7 +407,8 @@
 
     /* Answer Box (Revealed vs Obscured GM Peek) */
     .answer-box {
-      margin-top: 6px;
+      width: 100%;
+      margin-top: 2px;
       padding: 14px;
       border-radius: 12px;
       background: rgba(16, 185, 129, 0.12);
@@ -421,7 +422,7 @@
     .answer-box.visible { display: block; }
 
     .answer-box.gm-peek {
-      margin-top: 28px;
+      margin-top: 6px;
       background: rgba(245, 158, 11, 0.08);
       border: 1px dashed rgba(245, 158, 11, 0.45);
       color: rgba(253, 230, 138, 0.9);
@@ -741,7 +742,7 @@
       height: 100%;
       display: grid;
       grid-template-columns: 1.35fr 1fr 0.85fr;
-      grid-template-rows: auto auto auto auto auto auto 1fr auto;
+      grid-template-rows: auto auto auto auto auto auto 1fr auto auto;
       grid-template-areas:
         "header header header"
         "status status status"
@@ -750,7 +751,8 @@
         "controls fr scores"
         "subcontrols fr scores"
         "card fr scores"
-        "buzz fr scores";
+        "buzz fr scores"
+        "answer fr scores";
       gap: 10px 12px;
       align-content: stretch;
     }
@@ -827,6 +829,12 @@
       grid-area: buzz;
       padding: 14px;
       font-size: 1.15rem;
+    }
+
+    body.desktop-mode #answerBox {
+      grid-area: answer;
+      margin-top: 0;
+      padding: 10px 14px;
     }
 
     body.desktop-mode #freeResponseBox {
@@ -923,14 +931,16 @@
         <div id="choicesList"></div>
       </div>
 
-      <div id="answerBox" class="answer-box">
-        <span id="answerLabel" class="answer-label">Answer</span>
-        <span id="answerText"></span>
-      </div>
     </main>
 
-    <!-- Player only: Big Buzz-In Button -->
+    <!-- Shared: Big Buzz-In Button (Players + Game Master) -->
     <button id="buzzBtn" class="buzz-btn hidden" disabled>Buzz In!</button>
+
+    <!-- Shared Answer Box (Revealed to all, or GM Peek below Buzz In) -->
+    <div id="answerBox" class="answer-box">
+      <span id="answerLabel" class="answer-label">Answer</span>
+      <span id="answerText"></span>
+    </div>
 
     <!-- Shared: Free Response Section (Players + Game Master type; GM sees all submissions) -->
     <section id="freeResponseBox" class="free-response">
