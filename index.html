@@ -76,6 +76,48 @@
       border: 1px solid rgba(59, 130, 246, 0.35);
     }
 
+    .top-bar {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    /* Shared 30s Timer Button (Green idle -> Red active) */
+    .timer-btn {
+      background: var(--success);
+      color: #052e16;
+      border: 1px solid rgba(16, 185, 129, 0.65);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 0.85rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.08s ease;
+    }
+
+    .timer-btn:active { transform: scale(0.97); }
+
+    .timer-btn.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: rgba(239, 68, 68, 0.85);
+      animation: pulseTimer 1s ease-in-out infinite;
+    }
+
+    .timer-btn:disabled {
+      cursor: default;
+      opacity: 0.95;
+    }
+
+    @keyframes pulseTimer {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
+      50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+    }
+
     .status-bar {
       text-align: center;
       font-size: 0.85rem;
@@ -537,8 +579,9 @@
     <header>
       <h1>How Will It Kill You?</h1>
       <div id="modePill" class="mode-pill">Loading...</div>
-      <div style="margin-top:8px;">
-        <button id="soundToggleBtn" class="mini-btn" style="padding:5px 12px; border-radius:999px;">🔇 Sound Off (Tap to Enable)</button>
+      <div class="top-bar">
+        <button id="soundToggleBtn" class="mini-btn" style="padding:6px 12px; border-radius:999px;">🔇 Sound Off (Tap to Enable)</button>
+        <button id="timerBtn" class="timer-btn">⏱ 30s Timer</button>
       </div>
     </header>
 
@@ -615,6 +658,9 @@
     </section>
   </div>
 
+  <!-- Custom timer audio (jeopardy.mp3 in same GitHub folder as index.html) -->
+  <audio id="timerAudio" src="./jeopardy.mp3" preload="auto"></audio>
+
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
     import {
@@ -651,6 +697,13 @@
 
     // Detect Game Master Mode via ?mode=gm
     const isGameMaster = new URLSearchParams(window.location.search).get("mode") === "gm";
+
+    // Timer Settings
+    const TIMER_DURATION_MS = 30000;
+    const timerBtn = document.getElementById("timerBtn");
+    const timerAudio = document.getElementById("timerAudio");
+    let timerInterval = null;
+    let lastTimerEndAt = 0;
 
     // Built-in Web Audio API sound effects (no external MP3 files needed)
     let audioCtx = null;
@@ -737,6 +790,17 @@
       });
     }
 
+    function stopTimerAudio() {
+      timerAudio.pause();
+      timerAudio.currentTime = 0;
+    }
+
+    function startTimerAudio() {
+      if (!soundEnabled) return;
+      timerAudio.currentTime = 0;
+      timerAudio.play().catch(() => {});
+    }
+
     soundToggleBtn.addEventListener("click", () => {
       soundEnabled = !soundEnabled;
       if (soundEnabled) {
@@ -745,8 +809,57 @@
         playDing();
       } else {
         soundToggleBtn.textContent = "🔇 Sound Off (Tap to Enable)";
+        stopTimerAudio();
       }
     });
+
+    // Synced Timer UI update (runs on everyone's screen)
+    function syncTimerUI(timerEndAt) {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+
+      const endAt = typeof timerEndAt === "number" ? timerEndAt : 0;
+      const now = Date.now();
+
+      if (endAt > now) {
+        // Newly activated timer -> start jeopardy.mp3
+        if (endAt !== lastTimerEndAt) {
+          lastTimerEndAt = endAt;
+          startTimerAudio();
+        }
+        timerBtn.classList.add("active");
+
+        const tick = () => {
+          const remainingMs = endAt - Date.now();
+          if (remainingMs <= 0) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            timerBtn.classList.remove("active");
+            timerBtn.textContent = "⏱ 30s Timer";
+            stopTimerAudio();
+            if (lastTimerEndAt === endAt) {
+              playDing();
+              lastTimerEndAt = 0;
+            }
+            return;
+          }
+          const secs = Math.ceil(remainingMs / 1000);
+          timerBtn.textContent = isGameMaster ? `⏹ ${secs}s (Stop)` : `⏱ ${secs}s`;
+        };
+        tick();
+        timerInterval = setInterval(tick, 250);
+      } else {
+        // Timer idle / stopped
+        timerBtn.classList.remove("active");
+        timerBtn.textContent = "⏱ 30s Timer";
+        if (lastTimerEndAt !== 0) {
+          stopTimerAudio();
+          lastTimerEndAt = 0;
+        }
+      }
+    }
 
     // DOM Elements
     const modePillEl = document.getElementById("modePill");
@@ -803,6 +916,7 @@
       modePillEl.textContent = "Player View — Live Sync";
       modePillEl.classList.add("player");
       buzzBtn.classList.remove("hidden");
+      timerBtn.disabled = true; // Visible to everyone, only GM can activate
       syncPlayerJoinUI();
     }
 
@@ -870,6 +984,7 @@
       selectedChoice: null,
       eliminatedChoices: [],
       showChoices: true,
+      timerEndAt: 0,
       scores: {}
     };
     let gmPeekUnobscured = false;
@@ -962,6 +1077,7 @@
         selectedChoice: null,
         eliminatedChoices: [],
         showChoices: true,
+        timerEndAt: 0,
         updatedAt: Date.now()
       }).catch(err => {
         statusBarEl.textContent = "Firebase write error: " + err.message;
@@ -1122,6 +1238,9 @@
       const buzzer = state && state.buzzer ? state.buzzer : null;
       const scores = state && state.scores ? state.scores : {};
 
+      // Sync 30s timer button & audio for everyone
+      syncTimerUI(state && state.timerEndAt ? state.timerEndAt : 0);
+
       // Play buzzer once per new buzz-in
       if (buzzer && buzzer.ts && buzzer.ts !== lastBuzzerTs) {
         if (lastBuzzerTs !== null) playDing();
@@ -1239,6 +1358,16 @@
 
     // Game Master Actions
     if (isGameMaster) {
+      timerBtn.addEventListener("click", () => {
+        const currentlyActive = currentState && currentState.timerEndAt && currentState.timerEndAt > Date.now();
+        update(liveRef, {
+          timerEndAt: currentlyActive ? 0 : Date.now() + TIMER_DURATION_MS,
+          updatedAt: Date.now()
+        }).catch(err => {
+          statusBarEl.textContent = "Firebase write error: " + err.message;
+        });
+      });
+
       drawBtn.addEventListener("click", drawNextCard);
 
       revealBtn.addEventListener("click", () => {
