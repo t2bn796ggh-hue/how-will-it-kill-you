@@ -1529,7 +1529,8 @@
     // Dynamic UI switcher whenever currentGM changes in Firebase
     function applyRoleUI(currentGMKey) {
       const myKey = playerName ? sanitizeKey(playerName) : "";
-      const hasGM = !!currentGMKey;
+      const scores = (currentState && currentState.scores) || {};
+      const hasGM = !!(currentGMKey && scores[currentGMKey]);
       isGameMaster = !!(myKey && currentGMKey === myKey);
 
       modePillEl.classList.remove("gm", "player");
@@ -1733,6 +1734,9 @@
       if (e.key === "Enter") joinGame();
     });
     changeNameBtn.addEventListener("click", () => {
+      if (isGameMaster) {
+        update(liveRef, { currentGM: null, updatedAt: Date.now() });
+      }
       playerNameInput.value = playerName;
       playerName = "";
       localStorage.removeItem("hwiky_player_name");
@@ -2490,3 +2494,4 @@
   </script>
 </body>
 </html>
+
