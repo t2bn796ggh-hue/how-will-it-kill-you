@@ -85,6 +85,48 @@
       margin-top: 10px;
     }
 
+    /* GM Layout Toggle Button (Vertical rectangle = Phone mode, Horizontal rectangle = Desktop mode) */
+    .layout-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 5px 10px;
+      height: 32px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .layout-toggle-btn:hover {
+      border-color: #64748b;
+      background: #263244;
+    }
+
+    .layout-rect {
+      display: inline-block;
+      border: 2px solid var(--text);
+      border-radius: 3px;
+      transition: width 0.2s ease, height 0.2s ease;
+    }
+
+    /* Phone mode: vertical rectangle */
+    .layout-toggle-btn.is-phone .layout-rect {
+      width: 11px;
+      height: 18px;
+    }
+
+    /* Desktop mode: horizontal rectangle */
+    .layout-toggle-btn.is-desktop .layout-rect {
+      width: 22px;
+      height: 13px;
+    }
+
     /* Shared 30s Timer Button (Green idle -> Red active) */
     .timer-btn {
       background: var(--success);
@@ -682,6 +724,127 @@
     }
 
     .hidden { display: none !important; }
+
+    /* =====================================================================
+       DESKTOP MODE (Game Master Only) — Everything fits on screen no scroll
+       ===================================================================== */
+    body.desktop-mode {
+      padding: 10px 14px;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    body.desktop-mode .container {
+      max-width: 1400px;
+      height: 100%;
+      display: grid;
+      grid-template-columns: 1.35fr 1fr 0.85fr;
+      grid-template-rows: auto auto auto auto 1fr auto auto;
+      grid-template-areas:
+        "header header header"
+        "status status status"
+        "buzzer buzzer buzzer"
+        "decks decks decks"
+        "card fr scores"
+        "controls fr scores"
+        "subcontrols fr scores";
+      gap: 10px 12px;
+      align-content: stretch;
+    }
+
+    body.desktop-mode header {
+      grid-area: header;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-align: left;
+      padding: 0 4px;
+      gap: 12px;
+    }
+
+    body.desktop-mode header h1 {
+      font-size: 1.35rem;
+    }
+
+    body.desktop-mode .mode-pill {
+      margin-top: 0;
+    }
+
+    body.desktop-mode .top-bar {
+      margin-top: 0;
+    }
+
+    body.desktop-mode #statusBar {
+      grid-area: status;
+      font-size: 0.8rem;
+      min-height: 0;
+    }
+
+    body.desktop-mode #buzzerBanner {
+      grid-area: buzzer;
+      padding: 8px 12px;
+      font-size: 0.92rem;
+    }
+
+    body.desktop-mode #deckBar {
+      grid-area: decks;
+      gap: 6px;
+    }
+
+    body.desktop-mode .deck-btn {
+      padding: 5px 10px;
+      font-size: 0.8rem;
+    }
+
+    body.desktop-mode main.card {
+      grid-area: card;
+      min-height: 0;
+      padding: 16px;
+      overflow-y: auto;
+    }
+
+    body.desktop-mode .card-image {
+      max-height: 180px;
+    }
+
+    body.desktop-mode #gmControls {
+      grid-area: controls;
+    }
+
+    body.desktop-mode #gmControls .action-btn {
+      padding: 11px 14px;
+      font-size: 0.95rem;
+    }
+
+    body.desktop-mode #gmSubControls {
+      grid-area: subcontrols;
+    }
+
+    body.desktop-mode #freeResponseBox {
+      grid-area: fr;
+      min-height: 0;
+      padding: 14px;
+      overflow: hidden;
+    }
+
+    body.desktop-mode #gmResponsesList {
+      flex: 1;
+      overflow-y: auto;
+      min-height: 0;
+    }
+
+    body.desktop-mode .scoreboard {
+      grid-area: scores;
+      min-height: 0;
+      padding: 14px;
+      overflow: hidden;
+    }
+
+    body.desktop-mode #scoreList {
+      flex: 1;
+      overflow-y: auto;
+      min-height: 0;
+    }
   </style>
 </head>
 <body>
@@ -690,6 +853,10 @@
       <h1>How Will It Kill You?</h1>
       <div id="modePill" class="mode-pill">Loading...</div>
       <div class="top-bar">
+        <button id="layoutToggleBtn" class="layout-toggle-btn is-phone hidden" title="Switch Phone / Desktop layout">
+          <span class="layout-rect" aria-hidden="true"></span>
+          <span id="layoutToggleLabel">Phone</span>
+        </button>
         <button id="timerBtn" class="timer-btn">⏱ 30s Timer</button>
       </div>
     </header>
@@ -994,6 +1161,8 @@
 
     // DOM Elements
     const modePillEl = document.getElementById("modePill");
+    const layoutToggleBtn = document.getElementById("layoutToggleBtn");
+    const layoutToggleLabel = document.getElementById("layoutToggleLabel");
     const statusBarEl = document.getElementById("statusBar");
     const joinBoxEl = document.getElementById("joinBox");
     const playerNameInput = document.getElementById("playerNameInput");
@@ -1032,6 +1201,17 @@
     const scoreListEl = document.getElementById("scoreList");
     const resetScoresBtn = document.getElementById("resetScoresBtn");
 
+    // GM Layout Mode (Phone vs Desktop)
+    function applyGMLayout(mode) {
+      if (!isGameMaster) return;
+      const isDesktop = mode === "desktop";
+      document.body.classList.toggle("desktop-mode", isDesktop);
+      layoutToggleBtn.classList.toggle("is-desktop", isDesktop);
+      layoutToggleBtn.classList.toggle("is-phone", !isDesktop);
+      layoutToggleLabel.textContent = isDesktop ? "Desktop" : "Phone";
+      localStorage.setItem("hwiky_gm_layout", isDesktop ? "desktop" : "phone");
+    }
+
     // Player Identity (stored locally on device)
     let playerName = localStorage.getItem("hwiky_player_name") || "";
     function sanitizeKey(name) {
@@ -1042,6 +1222,7 @@
     if (isGameMaster) {
       modePillEl.textContent = "Game Master Mode";
       modePillEl.classList.add("gm");
+      layoutToggleBtn.classList.remove("hidden");
       deckBarEl.classList.remove("hidden");
       gmControlsEl.classList.remove("hidden");
       gmSubControlsEl.classList.remove("hidden");
@@ -1051,6 +1232,13 @@
       gmResponsesListEl.classList.remove("hidden");
       clearResponsesBtn.classList.remove("hidden");
       freeResponseInput.placeholder = "Type your Game Master response...";
+
+      const savedLayout = localStorage.getItem("hwiky_gm_layout") || "phone";
+      applyGMLayout(savedLayout);
+      layoutToggleBtn.addEventListener("click", () => {
+        const nextMode = document.body.classList.contains("desktop-mode") ? "phone" : "desktop";
+        applyGMLayout(nextMode);
+      });
     } else {
       modePillEl.textContent = "Player View — Live Sync";
       modePillEl.classList.add("player");
@@ -1342,7 +1530,7 @@
       const entries = Object.entries(responses || {})
         .filter(([, val]) => val && typeof val.text === "string")
         .sort((a, b) => {
-          // Put Game Master's own response at the top, then newest submissions
+          // Put Game Master's own response at the top, then submissions in order
           if (a[1].isGM !== b[1].isGM) return a[1].isGM ? -1 : 1;
           return (a[1].ts || 0) - (b[1].ts || 0);
         });
