@@ -421,6 +421,7 @@
     .answer-box.visible { display: block; }
 
     .answer-box.gm-peek {
+      margin-top: 28px;
       background: rgba(245, 158, 11, 0.08);
       border: 1px dashed rgba(245, 158, 11, 0.45);
       color: rgba(253, 230, 138, 0.9);
@@ -740,7 +741,7 @@
       height: 100%;
       display: grid;
       grid-template-columns: 1.35fr 1fr 0.85fr;
-      grid-template-rows: auto auto auto auto auto auto 1fr;
+      grid-template-rows: auto auto auto auto auto auto 1fr auto;
       grid-template-areas:
         "header header header"
         "status status status"
@@ -748,7 +749,8 @@
         "decks decks decks"
         "controls fr scores"
         "subcontrols fr scores"
-        "card fr scores";
+        "card fr scores"
+        "buzz fr scores";
       gap: 10px 12px;
       align-content: stretch;
     }
@@ -819,6 +821,12 @@
 
     body.desktop-mode #gmSubControls {
       grid-area: subcontrols;
+    }
+
+    body.desktop-mode #buzzBtn {
+      grid-area: buzz;
+      padding: 14px;
+      font-size: 1.15rem;
     }
 
     body.desktop-mode #freeResponseBox {
@@ -1252,6 +1260,7 @@
       deckBarEl.classList.remove("hidden");
       gmControlsEl.classList.remove("hidden");
       gmSubControlsEl.classList.remove("hidden");
+      buzzBtn.classList.remove("hidden");
       wrongBuzzBtn.classList.remove("hidden");
       clearBuzzBtn.classList.remove("hidden");
       resetScoresBtn.classList.remove("hidden");
@@ -1322,6 +1331,17 @@
       });
     }
 
+    buzzBtn.addEventListener("click", () => {
+      const buzzerName = isGameMaster ? "Game Master" : playerName;
+      if (!buzzerName || !currentState || currentState.cardIndex < 0) return;
+      runTransaction(buzzerRef, (current) => {
+        if (current && current.name) {
+          return; // Already locked by someone else
+        }
+        return { name: buzzerName, ts: Date.now() };
+      });
+    });
+
     submitResponseBtn.addEventListener("click", submitFreeResponse);
     freeResponseInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter") submitFreeResponse();
@@ -1340,15 +1360,7 @@
         playerNameInput.focus();
       });
 
-      buzzBtn.addEventListener("click", () => {
-        if (!playerName || !currentState || currentState.cardIndex < 0) return;
-        runTransaction(buzzerRef, (current) => {
-          if (current && current.name) {
-            return; // Already locked by someone else
-          }
-          return { name: playerName, ts: Date.now() };
-        });
-      });
+      // (Moved below to support both Players and Game Master)
     }
 
     // State
@@ -1531,7 +1543,8 @@
       }
 
       choicesBoxEl.classList.remove("hidden");
-      const isMyTurn = !isGameMaster && buzzer && buzzer.name === playerName;
+      const myName = isGameMaster ? "Game Master" : playerName;
+      const isMyTurn = myName && buzzer && buzzer.name === myName;
 
       if (selected) {
         choicesHintEl.textContent = `${buzzer && buzzer.name ? buzzer.name : "Player"} picked ${selected}`;
@@ -1590,10 +1603,11 @@
               const nowTs = Date.now();
               updates.correctTs = nowTs;
               updates.revealed = true;
-              const pKey = sanitizeKey(playerName);
+              const pName = isGameMaster ? "Game Master" : playerName;
+              const pKey = sanitizeKey(pName);
               runTransaction(ref(db, `liveState/scores/${pKey}`), (existing) => {
-                if (existing === null) return { name: playerName, score: 1 };
-                return { name: existing.name || playerName, score: (existing.score || 0) + 1 };
+                if (existing === null) return { name: pName, score: 1 };
+                return { name: existing.name || pName, score: (existing.score || 0) + 1 };
               });
             }
 
@@ -1768,10 +1782,8 @@
         answerBoxEl.classList.remove("visible", "gm-peek", "obscured");
         answerTextEl.textContent = "";
         if (isGameMaster) revealBtn.disabled = true;
-        if (!isGameMaster) {
-          buzzBtn.disabled = true;
-          buzzBtn.textContent = "Buzz In!";
-        }
+        buzzBtn.disabled = true;
+        buzzBtn.textContent = "Buzz In!";
       } else {
         const card = allCards[state.cardIndex];
         cardPromptEl.classList.remove("waiting-msg");
@@ -1827,18 +1839,17 @@
           }
         }
 
-        // Player Buzz Button state
-        if (!isGameMaster) {
-          if (!playerName) {
-            buzzBtn.disabled = true;
-            buzzBtn.textContent = "Enter your name above to buzz";
-          } else if (buzzer && buzzer.name) {
-            buzzBtn.disabled = true;
-            buzzBtn.textContent = buzzer.name === playerName ? "You Buzzed In!" : `Locked (${buzzer.name})`;
-          } else {
-            buzzBtn.disabled = false;
-            buzzBtn.textContent = "Buzz In!";
-          }
+        // Buzz Button state (Players + Game Master)
+        const myBuzzName = isGameMaster ? "Game Master" : playerName;
+        if (!myBuzzName) {
+          buzzBtn.disabled = true;
+          buzzBtn.textContent = "Enter your name above to buzz";
+        } else if (buzzer && buzzer.name) {
+          buzzBtn.disabled = true;
+          buzzBtn.textContent = buzzer.name === myBuzzName ? "You Buzzed In!" : `Locked (${buzzer.name})`;
+        } else {
+          buzzBtn.disabled = false;
+          buzzBtn.textContent = "Buzz In!";
         }
       }
 
