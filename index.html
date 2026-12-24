@@ -406,6 +406,10 @@
       border: 1px solid rgba(148, 163, 184, 0.45);
       border-radius: 999px;
       padding: 6px 12px;
+      height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       font-size: 0.78rem;
       font-weight: 700;
       cursor: pointer;
@@ -1409,10 +1413,9 @@
       <button id="dismissChallengeBtn" class="clear-buzz-btn hidden">Dismiss</button>
     </div>
 
-    <!-- Game Master only: Round PNG Deck Badges (tap = draw, long-press 500ms = all decks) + ☰ All fallback -->
+    <!-- Game Master only: Round PNG Deck Badges (tap = draw, long-press 500ms = all decks) + inline ☰ All fallback -->
     <div id="deckBar" class="deck-bar hidden">
-      <div id="deckPills" class="deck-bar" style="width:auto; flex:1;"></div>
-      <button id="deckAllBtn" class="deck-all-pill" title="Show all deck categories" aria-label="Show all deck categories">☰ All</button>
+      <div id="deckPills" class="deck-bar"></div>
     </div>
 
     <!-- Game Master only: Controls -->
@@ -1815,7 +1818,6 @@
     const revealAllResponsesBtn = document.getElementById("revealAllResponsesBtn");
     const deckBarEl = document.getElementById("deckBar");
     const deckPillsEl = document.getElementById("deckPills");
-    const deckAllBtn = document.getElementById("deckAllBtn");
     const deckPickerBackdrop = document.getElementById("deckPickerBackdrop");
     const deckPickerCloseBtn = document.getElementById("deckPickerCloseBtn");
     const deckPickerGrid = document.getElementById("deckPickerGrid");
@@ -2346,7 +2348,6 @@
       deckPickerBackdrop.classList.remove("hidden");
     }
 
-    if (deckAllBtn) deckAllBtn.addEventListener("click", openDeckPicker);
     if (deckPickerCloseBtn) {
       deckPickerCloseBtn.addEventListener("click", () => deckPickerBackdrop.classList.add("hidden"));
     }
@@ -2394,6 +2395,10 @@
           cancelPress();
           pressTimer = setTimeout(() => {
             longPressTriggered = true;
+            // Trigger subtle haptic vibration where supported (Android Chrome, etc.)
+            if (navigator.vibrate) {
+              try { navigator.vibrate(25); } catch (e) {}
+            }
             openDeckPicker();
           }, 500);
         });
@@ -2413,6 +2418,16 @@
 
         deckPillsEl.appendChild(btn);
       });
+
+      // Append ☰ All pill inline at the end of the wrapping deck badges
+      const allBtn = document.createElement("button");
+      allBtn.id = "deckAllBtn";
+      allBtn.className = "deck-all-pill";
+      allBtn.title = "Show all deck categories";
+      allBtn.setAttribute("aria-label", "Show all deck categories");
+      allBtn.textContent = "☰ All";
+      allBtn.addEventListener("click", openDeckPicker);
+      deckPillsEl.appendChild(allBtn);
     }
 
     function renderChoices(card, state) {
