@@ -271,28 +271,43 @@
       margin-top: -4px;
     }
 
-    .buzz-btn {
-      flex: 1;
-      border: none;
-      border-radius: 16px;
-      padding: 18px;
-      font-size: 1.35rem;
-      font-weight: 900;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      background: var(--accent);
-      color: #fff;
+    .buzz-img-btn {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 10;
+      width: 64px;
+      height: 64px;
+      padding: 0;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      border-radius: 50%;
+      background: transparent;
       cursor: pointer;
-      box-shadow: 0 8px 22px rgba(239, 68, 68, 0.35);
-      transition: transform 0.08s ease, opacity 0.15s ease;
+      overflow: hidden;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      transition: transform 0.08s ease, filter 0.15s ease, opacity 0.15s ease;
     }
 
-    .buzz-btn:active { transform: scale(0.97); }
-    .buzz-btn:disabled {
-      background: #334155;
-      color: #94a3b8;
-      box-shadow: none;
+    .buzz-img-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .buzz-img-btn:hover:not(:disabled) {
+      transform: scale(1.06);
+    }
+
+    .buzz-img-btn:active:not(:disabled) {
+      transform: scale(0.92);
+    }
+
+    .buzz-img-btn:disabled {
+      opacity: 0.42;
+      filter: grayscale(0.75);
       cursor: not-allowed;
+      box-shadow: none;
     }
 
     /* Deck Selector (Sleek wrapping pill wall) */
@@ -361,6 +376,7 @@
 
     /* Card */
     .card {
+      position: relative;
       background: rgba(30, 41, 59, 0.92);
       border: 1px solid var(--card-border);
       border-radius: 18px;
@@ -376,6 +392,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      padding-right: 72px;
       font-size: 0.78rem;
       color: var(--muted);
       text-transform: uppercase;
@@ -1201,10 +1218,6 @@
       grid-area: buzz;
       margin-top: 0;
     }
-    body.desktop-mode #buzzBtn {
-      padding: 14px;
-      font-size: 1.15rem;
-    }
     body.desktop-mode #challengeBtn {
       width: 50px;
       height: 50px;
@@ -1318,6 +1331,9 @@
 
     <!-- Shared Card Display -->
     <main class="card">
+      <button id="buzzBtn" class="buzz-img-btn hidden" title="Buzz In!" aria-label="Buzz In!" disabled>
+        <img src="./buzzer.jpg" alt="Buzz In" />
+      </button>
       <div class="card-meta">
         <span id="cardDeck">—</span>
         <span id="cardCounter"></span>
@@ -1334,9 +1350,8 @@
 
     </main>
 
-    <!-- Shared: Big Buzz-In Button + Small Purple Challenge Circle -->
-    <div id="buzzRow" class="buzz-row">
-      <button id="buzzBtn" class="buzz-btn hidden" disabled>Buzz In!</button>
+    <!-- Shared: Small Purple Challenge Circle -->
+    <div id="buzzRow" class="buzz-row" style="justify-content: center;">
       <button id="challengeBtn" class="challenge-btn" title="Challenge!">🚩</button>
     </div>
 
@@ -2693,7 +2708,7 @@
         answerTextEl.textContent = "";
         if (isGameMaster) revealBtn.disabled = true;
         buzzBtn.disabled = true;
-        buzzBtn.textContent = "Buzz In!";
+        buzzBtn.title = "Buzz In!";
       } else {
         const card = allCards[state.cardIndex];
         cardPromptEl.classList.remove("waiting-msg");
@@ -2753,13 +2768,13 @@
         const myBuzzName = playerName;
         if (!myBuzzName) {
           buzzBtn.disabled = true;
-          buzzBtn.textContent = "Enter your name above to buzz";
+          buzzBtn.title = "Enter your name above to buzz";
         } else if (buzzer && buzzer.name) {
           buzzBtn.disabled = true;
-          buzzBtn.textContent = buzzer.name === myBuzzName ? "You Buzzed In!" : `Locked (${buzzer.name})`;
+          buzzBtn.title = buzzer.name === myBuzzName ? "You Buzzed In!" : `Locked (${buzzer.name})`;
         } else {
           buzzBtn.disabled = false;
-          buzzBtn.textContent = "Buzz In!";
+          buzzBtn.title = "Buzz In!";
         }
       }
 
