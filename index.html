@@ -543,11 +543,12 @@
     .action-btn {
       flex: 1;
       border: none;
-      border-radius: 12px;
-      padding: 14px 16px;
-      font-size: 1rem;
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 0.85rem;
       font-weight: 700;
       cursor: pointer;
+      line-height: 1.2;
       transition: transform 0.08s ease, opacity 0.15s ease;
     }
 
@@ -559,18 +560,18 @@
       color: #0f172a;
       flex: 0.75;
       border-radius: 0;
-      clip-path: polygon(22px 0%, 100% 0%, 100% 100%, 22px 100%, 0% 50%);
-      padding-left: 26px;
-      padding-right: 12px;
+      clip-path: polygon(16px 0%, 100% 0%, 100% 100%, 16px 100%, 0% 50%);
+      padding-left: 22px;
+      padding-right: 10px;
     }
     #drawBtn {
       background: var(--accent);
       color: #fff;
       flex: 1.05;
       border-radius: 0;
-      clip-path: polygon(0% 0%, calc(100% - 22px) 0%, 100% 50%, calc(100% - 22px) 100%, 0% 100%);
-      padding-left: 12px;
-      padding-right: 26px;
+      clip-path: polygon(0% 0%, calc(100% - 16px) 0%, 100% 50%, calc(100% - 16px) 100%, 0% 100%);
+      padding-left: 10px;
+      padding-right: 22px;
     }
     #revealBtn {
       background: var(--success);
@@ -1027,25 +1028,17 @@
     }
 
     .challenge-btn {
-      width: 58px;
-      height: 58px;
-      min-width: 58px;
-      border: 1px solid rgba(168, 85, 247, 0.75);
-      background: linear-gradient(135deg, #9333ea, #581c87);
+      border: 1px solid rgba(168, 85, 247, 0.65);
+      background: linear-gradient(135deg, #7e22ce, #581c87);
       color: #f3e8ff;
-      border-radius: 50%;
-      padding: 0;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      font-size: 0.58rem;
+      border-radius: 999px;
+      padding: 8px 18px;
+      font-size: 0.84rem;
       font-weight: 800;
-      line-height: 1.05;
-      letter-spacing: 0.01em;
+      letter-spacing: 0.04em;
       text-transform: uppercase;
       cursor: pointer;
-      box-shadow: 0 4px 14px rgba(126, 34, 206, 0.4);
+      box-shadow: 0 4px 12px rgba(126, 34, 206, 0.3);
       transition: transform 0.08s ease, opacity 0.15s ease, background 0.15s ease;
     }
 
@@ -1122,17 +1115,17 @@
       height: 100%;
       display: grid;
       grid-template-columns: 1.35fr 1fr 0.85fr;
-      grid-template-rows: auto auto auto auto auto auto 1fr auto auto;
+      grid-template-rows: auto auto auto auto auto 1fr auto auto auto;
       grid-template-areas:
         "header header header"
         "buzzer buzzer buzzer"
         "decks fr scores"
         "controls fr scores"
         "card fr scores"
-        "buzz fr scores"
         ". fr scores"
         "answer fr scores"
-        "challenge challenge challenge";
+        "challenge challenge challenge"
+        "playerbadge playerbadge playerbadge";
       gap: 10px 12px;
       align-content: stretch;
     }
@@ -1198,16 +1191,16 @@
     }
 
     body.desktop-mode #gmControls .action-btn {
-      padding: 11px 14px;
-      font-size: 0.95rem;
+      padding: 6px 10px;
+      font-size: 0.84rem;
     }
     body.desktop-mode #gmControls #prevBtn {
-      padding-left: 26px;
-      padding-right: 12px;
+      padding-left: 22px;
+      padding-right: 10px;
     }
     body.desktop-mode #gmControls #drawBtn {
-      padding-left: 12px;
-      padding-right: 26px;
+      padding-left: 10px;
+      padding-right: 22px;
     }
 
     body.desktop-mode #gmSubControls {
@@ -1218,12 +1211,6 @@
       grid-area: buzz;
       margin-top: 0;
     }
-    body.desktop-mode #challengeBtn {
-      width: 50px;
-      height: 50px;
-      min-width: 50px;
-      font-size: 0.52rem;
-    }
 
     body.desktop-mode #answerBox {
       grid-area: answer;
@@ -1233,6 +1220,10 @@
 
     body.desktop-mode #challengeBar {
       grid-area: challenge;
+      margin-top: 0;
+    }
+    body.desktop-mode #playerBadge {
+      grid-area: playerbadge;
       margin-top: 0;
     }
 
@@ -1296,11 +1287,6 @@
       </div>
     </div>
 
-    <div id="playerBadge" class="player-badge hidden">
-      <span>Playing as <strong id="currentPlayerLabel"></strong></span>
-      <button id="changeNameBtn" class="link-btn">Change name</button>
-    </div>
-
     <!-- Shared: Live Buzzer Banner -->
     <div id="buzzerBanner" class="buzzer-banner hidden">
       <span id="buzzerText"></span>
@@ -1317,7 +1303,6 @@
     <!-- Game Master only: Sleek Wrapping Deck Pills + Reshuffle -->
     <div id="deckBar" class="deck-bar hidden">
       <div id="deckPills" class="deck-bar" style="width:auto; flex:1;"></div>
-      <button id="resetDeckBtn" class="reshuffle-icon-btn" title="Reshuffle current deck" aria-label="Reshuffle current deck">↻</button>
     </div>
 
     <!-- Game Master only: Controls -->
@@ -1349,11 +1334,6 @@
       </div>
 
     </main>
-
-    <!-- Shared: Small Purple Challenge Circle -->
-    <div id="buzzRow" class="buzz-row" style="justify-content: center;">
-      <button id="challengeBtn" class="challenge-btn" title="Challenge!">🚩</button>
-    </div>
 
 
     <!-- Shared: Free Response Section (Players + Game Master type; GM sees all submissions) -->
@@ -1393,10 +1373,17 @@
       <span id="answerText"></span>
     </div>
 
-    <!-- Shared: Challenge Button Bar (Very Bottom of Player & GM Screens) -->
+    <!-- Shared: Bottom Utility & Challenge Bar -->
     <div id="challengeBar" class="challenge-bar">
+      <button id="challengeBtn" class="challenge-btn">Challenge!</button>
       <button id="resetChallengesBtn" class="reset-challenges-btn hidden">Reset Challenges</button>
+      <button id="resetDeckBtn" class="reshuffle-icon-btn hidden" title="Reshuffle current deck" aria-label="Reshuffle current deck">↻</button>
       <button id="newGameBtn" class="new-game-btn hidden" title="New Game (reset scores, challenges, buzzer, responses & reshuffle deck)" aria-label="New Game">☠️</button>
+    </div>
+
+    <div id="playerBadge" class="player-badge hidden" style="margin-top: 2px;">
+      <span>Playing as <strong id="currentPlayerLabel"></strong></span>
+      <button id="changeNameBtn" class="link-btn">Change name</button>
     </div>
   </div>
 
@@ -1808,6 +1795,7 @@
         clearBuzzBtn.classList.remove("hidden");
         resetScoresBtn.classList.remove("hidden");
         resetChallengesBtn.classList.remove("hidden");
+        resetDeckBtn.classList.remove("hidden");
         newGameBtn.classList.remove("hidden");
         dismissChallengeBtn.classList.remove("hidden");
         gmResponsesListEl.classList.remove("hidden");
@@ -1833,6 +1821,7 @@
         clearBuzzBtn.classList.add("hidden");
         resetScoresBtn.classList.add("hidden");
         resetChallengesBtn.classList.add("hidden");
+        resetDeckBtn.classList.add("hidden");
         newGameBtn.classList.add("hidden");
         dismissChallengeBtn.classList.add("hidden");
         gmResponsesListEl.classList.remove("hidden");
@@ -2649,15 +2638,15 @@
       const myChallengeKey = playerName ? sanitizeKey(playerName) : "";
       if (!myChallengeName) {
         challengeBtn.disabled = true;
-        challengeBtn.textContent = "🚩";
+        challengeBtn.textContent = "Challenge!";
         challengeBtn.title = "Enter your name above to Challenge";
       } else if (myChallengeKey && challengesUsed[myChallengeKey]) {
         challengeBtn.disabled = true;
-        challengeBtn.textContent = "Used";
+        challengeBtn.textContent = "Challenge Used";
         challengeBtn.title = "Challenge Used";
       } else {
         challengeBtn.disabled = false;
-        challengeBtn.textContent = "🚩";
+        challengeBtn.textContent = "Challenge!";
         challengeBtn.title = "Challenge!";
       }
 
