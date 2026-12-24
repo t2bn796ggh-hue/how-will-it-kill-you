@@ -128,22 +128,22 @@
       height: 18px;
     }
 
-    /* Shared PNG Stopwatch Timer Buttons (30s & 60s) */
+    /* Shared PNG Stopwatch Timer Buttons (30s & 60s — raw PNG, no circle frame) */
     .timer-btn {
       position: relative;
-      width: 52px;
-      height: 52px;
+      width: 56px;
+      height: 56px;
       padding: 0;
-      border-radius: 50%;
-      border: 2px solid rgba(201, 155, 73, 0.7);
-      background: rgba(15, 32, 56, 0.85);
+      border: none;
+      border-radius: 0;
+      background: transparent;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      overflow: hidden;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
-      transition: transform 0.1s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+      overflow: visible;
+      box-shadow: none;
+      transition: transform 0.1s ease, filter 0.18s ease;
     }
 
     .timer-btn img {
@@ -152,6 +152,7 @@
       object-fit: contain;
       display: block;
       pointer-events: none;
+      filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5));
     }
 
     .timer-countdown-badge {
@@ -171,20 +172,30 @@
       pointer-events: none;
     }
 
-    .timer-btn.active .timer-countdown-badge {
+    .timer-btn.active .timer-countdown-badge,
+    .timer-btn.paused .timer-countdown-badge {
       display: inline-block;
+    }
+
+    .timer-btn.paused .timer-countdown-badge {
+      background: rgba(217, 119, 6, 0.96);
+      border-color: #fde68a;
+      color: #fef3c7;
     }
 
     .timer-btn:hover:not(:disabled) {
       transform: scale(1.06);
-      border-color: #f5d07a;
     }
 
     .timer-btn:active:not(:disabled) { transform: scale(0.94); }
 
-    .timer-btn.active {
-      border-color: #ef4444;
+    .timer-btn.active img {
+      filter: drop-shadow(0 0 10px rgba(239, 68, 68, 0.85));
       animation: pulseTimer 1s ease-in-out infinite;
+    }
+
+    .timer-btn.paused img {
+      filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.75));
     }
 
     .timer-btn:disabled {
@@ -1588,6 +1599,7 @@
     <!-- Shared: Live Buzzer Banner -->
     <div id="buzzerBanner" class="buzzer-banner hidden">
       <span id="buzzerText"></span>
+      <button id="correctBuzzBtn" class="clear-buzz-btn hidden" style="background: var(--success); color: #052e16;">Correct</button>
       <button id="wrongBuzzBtn" class="wrong-buzz-btn hidden">Wrong (Allow Steal)</button>
       <button id="clearBuzzBtn" class="clear-buzz-btn hidden">Clear Buzzer</button>
     </div>
@@ -1963,28 +1975,30 @@
     }
 
     // Synced Timer UI update (runs on everyone's screen)
-    function syncTimerUI(timerEndAt, timerDurationMs) {
+    function syncTimerUI(timerEndAt, timerDurationMs, timerPausedRemainingMs) {
       if (timerInterval) {
         clearInterval(timerInterval);
         timerInterval = null;
       }
 
       const endAt = typeof timerEndAt === "number" ? timerEndAt : 0;
+      const pausedMs = typeof timerPausedRemainingMs === "number" && timerPausedRemainingMs > 0 ? timerPausedRemainingMs : 0;
       const durationMs = typeof timerDurationMs === "number" && timerDurationMs > 0 ? timerDurationMs : TIMER_30_MS;
       const is60 = durationMs > TIMER_30_MS;
       const activeBtn = is60 ? timer60Btn : timer30Btn;
       const activeBadge = is60 ? timer60Badge : timer30Badge;
       const now = Date.now();
 
+      timer30Btn.classList.remove("active", "paused");
+      timer60Btn.classList.remove("active", "paused");
+      timer30Badge.textContent = "";
+      timer60Badge.textContent = "";
+
       if (endAt > now) {
         if (endAt !== lastTimerEndAt) {
           lastTimerEndAt = endAt;
           startTimerAudio(durationMs);
         }
-        timer30Btn.classList.remove("active");
-        timer60Btn.classList.remove("active");
-        timer30Badge.textContent = "";
-        timer60Badge.textContent = "";
         activeBtn.classList.add("active");
 
         const tick = () => {
@@ -1992,8 +2006,8 @@
           if (remainingMs <= 0) {
             clearInterval(timerInterval);
             timerInterval = null;
-            timer30Btn.classList.remove("active");
-            timer60Btn.classList.remove("active");
+            timer30Btn.classList.remove("active", "paused");
+            timer60Btn.classList.remove("active", "paused");
             timer30Badge.textContent = "";
             timer60Badge.textContent = "";
             stopTimerAudio();
@@ -2008,11 +2022,16 @@
         };
         tick();
         timerInterval = setInterval(tick, 250);
+      } else if (pausedMs > 0) {
+        // Timer is paused while a player is buzzed in
+        try {
+          if (activeTimerAudio) activeTimerAudio.pause();
+        } catch (e) {}
+        const secs = Math.ceil(pausedMs / 1000);
+        activeBtn.classList.add("paused");
+        activeBadge.textContent = `⏸ ${secs}s`;
+        activeBtn.title = `Paused at ${secs}s`;
       } else {
-        timer30Btn.classList.remove("active");
-        timer60Btn.classList.remove("active");
-        timer30Badge.textContent = "";
-        timer60Badge.textContent = "";
         timer30Btn.title = "30-second timer";
         timer60Btn.title = "60-second timer";
         if (lastTimerEndAt !== 0) {
@@ -2048,6 +2067,7 @@
     const changeNameBtn = document.getElementById("changeNameBtn");
     const buzzerBannerEl = document.getElementById("buzzerBanner");
     const buzzerTextEl = document.getElementById("buzzerText");
+    const correctBuzzBtn = document.getElementById("correctBuzzBtn");
     const wrongBuzzBtn = document.getElementById("wrongBuzzBtn");
     const clearBuzzBtn = document.getElementById("clearBuzzBtn");
     const buzzBtn = document.getElementById("buzzBtn");
@@ -2159,6 +2179,7 @@
         deckBarEl.classList.remove("hidden");
         gmControlsEl.classList.remove("hidden");
         buzzBtn.classList.remove("hidden");
+        correctBuzzBtn.classList.remove("hidden");
         wrongBuzzBtn.classList.remove("hidden");
         clearBuzzBtn.classList.remove("hidden");
         resetScoresBtn.classList.remove("hidden");
@@ -2186,6 +2207,7 @@
         deckBarEl.classList.add("hidden");
         gmControlsEl.classList.add("hidden");
         buzzBtn.classList.remove("hidden");
+        correctBuzzBtn.classList.add("hidden");
         wrongBuzzBtn.classList.add("hidden");
         clearBuzzBtn.classList.add("hidden");
         resetScoresBtn.classList.add("hidden");
@@ -2363,6 +2385,20 @@
           return; // Already locked by someone else
         }
         return { name: buzzerName, ts: Date.now() };
+      }).then((result) => {
+        if (!result || !result.committed) return;
+        const now = Date.now();
+        const endAt = currentState && typeof currentState.timerEndAt === "number" ? currentState.timerEndAt : 0;
+        if (endAt > now) {
+          const remainingMs = endAt - now;
+          const durationMs = (currentState && currentState.timerDurationMs) || TIMER_30_MS;
+          update(liveRef, {
+            timerEndAt: 0,
+            timerPausedRemainingMs: remainingMs,
+            timerDurationMs: durationMs,
+            updatedAt: now
+          });
+        }
       });
     });
 
@@ -2500,6 +2536,7 @@
         eliminatedChoices: [],
         showChoices: true,
         timerEndAt: 0,
+        timerPausedRemainingMs: 0,
         timerDurationMs: 0,
         correctTs: null,
         responses: null,
@@ -2788,6 +2825,9 @@
               const nowTs = Date.now();
               updates.correctTs = nowTs;
               updates.revealed = true;
+              updates.timerEndAt = 0;
+              updates.timerPausedRemainingMs = 0;
+              updates.timerDurationMs = 0;
               const pName = playerName;
               const pKey = sanitizeKey(pName);
               runTransaction(ref(db, `liveState/scores/${pKey}`), (existing) => {
@@ -3096,7 +3136,8 @@
       // Sync 30s timer button & audio for everyone
       syncTimerUI(
         state && state.timerEndAt ? state.timerEndAt : 0,
-        state && state.timerDurationMs ? state.timerDurationMs : TIMER_30_MS
+        state && state.timerDurationMs ? state.timerDurationMs : TIMER_30_MS,
+        state && state.timerPausedRemainingMs ? state.timerPausedRemainingMs : 0
       );
 
       // Clear local response input/status when a new card is drawn
@@ -3235,6 +3276,7 @@
       const nextEndAt = (currentlyActive && sameDuration) ? 0 : now + durationMs;
       update(liveRef, {
         timerEndAt: nextEndAt,
+        timerPausedRemainingMs: 0,
         timerDurationMs: nextEndAt ? durationMs : 0,
         updatedAt: now
       }).catch(err => {
@@ -3261,16 +3303,38 @@
     wrongBuzzBtn.addEventListener("click", () => {
       if (!isGameMaster) return;
       playWrongBonk();
+      const now = Date.now();
       const eliminated = Array.isArray(currentState.eliminatedChoices)
         ? [...currentState.eliminatedChoices]
         : [];
       if (currentState.selectedChoice && !eliminated.includes(currentState.selectedChoice)) {
         eliminated.push(currentState.selectedChoice);
       }
-      update(liveRef, {
+      const pausedMs = currentState && typeof currentState.timerPausedRemainingMs === "number"
+        ? currentState.timerPausedRemainingMs : 0;
+      const updates = {
         buzzer: null,
         selectedChoice: null,
         eliminatedChoices: eliminated,
+        timerPausedRemainingMs: 0,
+        updatedAt: now
+      };
+      if (pausedMs > 0) {
+        updates.timerEndAt = now + pausedMs;
+      }
+      update(liveRef, updates);
+    });
+
+    correctBuzzBtn.addEventListener("click", () => {
+      if (!isGameMaster) return;
+      stopTimerAudio();
+      lastTimerEndAt = 0;
+      update(liveRef, {
+        buzzer: null,
+        selectedChoice: null,
+        timerEndAt: 0,
+        timerPausedRemainingMs: 0,
+        timerDurationMs: 0,
         updatedAt: Date.now()
       });
     });
@@ -3353,6 +3417,7 @@
         eliminatedChoices: [],
         showChoices: true,
         timerEndAt: 0,
+        timerPausedRemainingMs: 0,
         timerDurationMs: 0,
         correctTs: null,
         responses: null,
