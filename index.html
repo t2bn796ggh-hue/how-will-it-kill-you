@@ -1483,29 +1483,29 @@
       grid-area: card;
       min-height: 0;
       max-height: 46vh;
-      padding: 16px;
+      margin-top: 22px;
+      padding: 28px 16px 16px;
+      overflow: visible;
+    }
+
+    body.desktop-mode main.card > .card-body-scroll {
       overflow-y: auto;
+      max-height: 100%;
     }
 
     body.desktop-mode .card-image {
       max-height: 180px;
     }
 
-    body.desktop-mode #gmControls {
-      grid-area: controls;
+    body.desktop-mode #gmControls.card-gm-tabs {
+      top: -17px;
+      left: 16px;
+      right: 16px;
     }
 
     body.desktop-mode #gmControls .action-btn {
-      padding: 6px 10px;
-      font-size: 0.84rem;
-    }
-    body.desktop-mode #gmControls #prevBtn {
-      padding-left: 22px;
-      padding-right: 10px;
-    }
-    body.desktop-mode #gmControls #drawBtn {
-      padding-left: 10px;
-      padding-right: 22px;
+      padding: 5px 14px;
+      font-size: 0.78rem;
     }
 
     body.desktop-mode #gmSubControls {
@@ -1623,21 +1623,23 @@
         <button id="drawBtn" class="action-btn" disabled>Next ▶</button>
         <button id="revealBtn" class="action-btn" disabled>Reveal</button>
       </div>
-      <button id="buzzBtn" class="buzz-img-btn hidden" title="Buzz In!" aria-label="Buzz In!" disabled>
-        <img src="./buzzer.jpg" alt="Buzz In" />
-      </button>
-      <div class="card-meta">
-        <span id="cardDeck">—</span>
-        <span id="cardCounter"></span>
-      </div>
-      <div id="cardTitle" class="card-title"></div>
-      <img id="cardImage" class="card-image hidden" alt="Card clue" />
-      <div id="cardPrompt" class="card-prompt waiting-msg">Waiting for the Game Master to draw the first card...</div>
+      <div class="card-body-scroll" style="display:flex;flex-direction:column;gap:12px;">
+        <button id="buzzBtn" class="buzz-img-btn hidden" title="Buzz In!" aria-label="Buzz In!" disabled>
+          <img src="./buzzer.jpg" alt="Buzz In" />
+        </button>
+        <div class="card-meta">
+          <span id="cardDeck">—</span>
+          <span id="cardCounter"></span>
+        </div>
+        <div id="cardTitle" class="card-title"></div>
+        <img id="cardImage" class="card-image hidden" alt="Card clue" />
+        <div id="cardPrompt" class="card-prompt waiting-msg">Waiting for the Game Master to draw the first card...</div>
 
-      <!-- Multiple Choice Options (always visible when card has options in Columns F-I) -->
-      <div id="choicesBox" class="choices-box hidden">
-        <span id="choicesHint" class="choices-hint">Multiple Choice</span>
-        <div id="choicesList"></div>
+        <!-- Multiple Choice Options (always visible when card has options in Columns F-I) -->
+        <div id="choicesBox" class="choices-box hidden">
+          <span id="choicesHint" class="choices-hint">Multiple Choice</span>
+          <div id="choicesList"></div>
+        </div>
       </div>
 
     </main>
