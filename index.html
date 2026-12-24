@@ -116,16 +116,16 @@
       transition: width 0.2s ease, height 0.2s ease;
     }
 
-    /* Phone mode: vertical rectangle */
+    /* In Phone mode, button invites switching to Desktop (horizontal rectangle) */
     .layout-toggle-btn.is-phone .layout-rect {
-      width: 11px;
-      height: 18px;
-    }
-
-    /* Desktop mode: horizontal rectangle */
-    .layout-toggle-btn.is-desktop .layout-rect {
       width: 22px;
       height: 13px;
+    }
+
+    /* In Desktop mode, button invites switching to Phone (vertical rectangle) */
+    .layout-toggle-btn.is-desktop .layout-rect {
+      width: 11px;
+      height: 18px;
     }
 
     /* Shared 30s Timer Button (Green idle -> Red active) */
@@ -1152,7 +1152,7 @@
       <div class="top-bar">
         <button id="layoutToggleBtn" class="layout-toggle-btn is-phone hidden" title="Switch Phone / Desktop layout">
           <span class="layout-rect" aria-hidden="true"></span>
-          <span id="layoutToggleLabel">Phone</span>
+          <span id="layoutToggleLabel">Desktop</span>
         </button>
         <button id="crownGMBtn" class="crown-gm-btn hidden" title="Pick a new Game Master" aria-label="Pick a new Game Master">👑</button>
         <button id="becomeGMBtn" class="become-gm-btn hidden">👑 Become GM</button>
@@ -1616,7 +1616,7 @@
       document.body.classList.toggle("desktop-mode", isDesktop);
       layoutToggleBtn.classList.toggle("is-desktop", isDesktop);
       layoutToggleBtn.classList.toggle("is-phone", !isDesktop);
-      layoutToggleLabel.textContent = isDesktop ? "Desktop" : "Phone";
+      layoutToggleLabel.textContent = isDesktop ? "Phone" : "Desktop";
       localStorage.setItem("hwiky_gm_layout", isDesktop ? "desktop" : "phone");
     }
 
@@ -2786,4 +2786,3 @@
   </script>
 </body>
 </html>
-
