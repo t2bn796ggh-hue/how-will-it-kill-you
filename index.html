@@ -3317,7 +3317,9 @@
 
     wrongBuzzBtn.addEventListener("click", () => {
       if (!isGameMaster) return;
+      playWrongBonk();
       const now = Date.now();
+      lastWrongTs = now;
       const eliminated = Array.isArray(currentState.eliminatedChoices)
         ? [...currentState.eliminatedChoices]
         : [];
