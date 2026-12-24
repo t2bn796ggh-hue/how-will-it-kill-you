@@ -643,6 +643,31 @@
       word-break: break-word;
     }
 
+    .fr-item.revealed-item {
+      border-color: rgba(16, 185, 129, 0.55);
+      background: rgba(16, 185, 129, 0.08);
+    }
+
+    .fr-item-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mini-btn.reveal-fr {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(16, 185, 129, 0.5);
+      color: #6ee7b7;
+      font-size: 0.72rem;
+      padding: 3px 8px;
+    }
+
+    .mini-btn.reveal-fr.is-revealed {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: rgba(245, 158, 11, 0.5);
+      color: #fde68a;
+    }
+
     /* Scoreboard */
     .scoreboard {
       background: rgba(30, 41, 59, 0.92);
@@ -1229,7 +1254,10 @@
     <section id="freeResponseBox" class="free-response">
       <div class="fr-header">
         <span>Free Response</span>
-        <button id="clearResponsesBtn" class="link-btn hidden">Clear Responses</button>
+        <div class="fr-item-actions">
+          <button id="revealAllResponsesBtn" class="link-btn hidden">Reveal All</button>
+          <button id="clearResponsesBtn" class="link-btn hidden">Clear Responses</button>
+        </div>
       </div>
       <div class="fr-row">
         <input id="freeResponseInput" class="fr-input" type="text" maxlength="200" placeholder="Type your response..." />
@@ -1571,6 +1599,7 @@
     const freeResponseStatusEl = document.getElementById("freeResponseStatus");
     const gmResponsesListEl = document.getElementById("gmResponsesList");
     const clearResponsesBtn = document.getElementById("clearResponsesBtn");
+    const revealAllResponsesBtn = document.getElementById("revealAllResponsesBtn");
     const deckBarEl = document.getElementById("deckBar");
     const deckSelectEl = document.getElementById("deckSelect");
     const cardDeckEl = document.getElementById("cardDeck");
@@ -1677,6 +1706,7 @@
         newGameBtn.classList.remove("hidden");
         dismissChallengeBtn.classList.remove("hidden");
         gmResponsesListEl.classList.remove("hidden");
+        revealAllResponsesBtn.classList.remove("hidden");
         clearResponsesBtn.classList.remove("hidden");
         becomeGMBtn.classList.add("hidden");
         crownGMBtn.classList.remove("hidden");
@@ -1700,7 +1730,8 @@
         resetChallengesBtn.classList.add("hidden");
         newGameBtn.classList.add("hidden");
         dismissChallengeBtn.classList.add("hidden");
-        gmResponsesListEl.classList.add("hidden");
+        gmResponsesListEl.classList.remove("hidden");
+        revealAllResponsesBtn.classList.add("hidden");
         clearResponsesBtn.classList.add("hidden");
         timerBtn.disabled = true;
         freeResponseInput.placeholder = "Type your response...";
@@ -1851,6 +1882,7 @@
         name: authorName,
         text,
         isGM: isGameMaster,
+        revealed: false,
         ts: Date.now()
       }).then(() => {
         freeResponseStatusEl.textContent = "Response sent!";
@@ -2207,9 +2239,12 @@
     }
 
     function renderResponses(responses) {
-      if (!isGameMaster) return;
       const entries = Object.entries(responses || {})
-        .filter(([, val]) => val && typeof val.text === "string")
+        .filter(([, val]) => {
+          if (!val || typeof val.text !== "string") return false;
+          // GM sees everything; players only see responses that have been revealed
+          return isGameMaster || !!val.revealed;
+        })
         .sort((a, b) => {
           // Put Game Master's own response at the top, then submissions in order
           if (a[1].isGM !== b[1].isGM) return a[1].isGM ? -1 : 1;
@@ -2218,33 +2253,56 @@
 
       gmResponsesListEl.innerHTML = "";
       if (entries.length === 0) {
-        const empty = document.createElement("div");
-        empty.className = "fr-empty";
-        empty.textContent = "No responses yet for this card...";
-        gmResponsesListEl.appendChild(empty);
+        if (isGameMaster) {
+          const empty = document.createElement("div");
+          empty.className = "fr-empty";
+          empty.textContent = "No responses yet for this card...";
+          gmResponsesListEl.appendChild(empty);
+        }
         return;
       }
 
       entries.forEach(([key, data]) => {
+        const isRev = !!data.revealed;
         const item = document.createElement("div");
-        item.className = "fr-item" + (data.isGM ? " gm-entry" : "");
+        item.className = "fr-item"
+          + (data.isGM ? " gm-entry" : "")
+          + (isRev ? " revealed-item" : "");
 
         const meta = document.createElement("div");
         meta.className = "fr-item-meta";
 
         const author = document.createElement("span");
-        author.textContent = data.isGM ? "Game Master (You)" : (data.name || "Player");
-
-        const rmBtn = document.createElement("button");
-        rmBtn.className = "mini-btn remove";
-        rmBtn.textContent = "×";
-        rmBtn.title = "Delete response";
-        rmBtn.addEventListener("click", () => {
-          remove(ref(db, `liveState/responses/${key}`));
-        });
+        author.textContent = data.isGM && isGameMaster
+          ? `${data.name || "Game Master"} (You)`
+          : (data.name || "Player");
 
         meta.appendChild(author);
-        meta.appendChild(rmBtn);
+
+        if (isGameMaster) {
+          const actions = document.createElement("div");
+          actions.className = "fr-item-actions";
+
+          const revBtn = document.createElement("button");
+          revBtn.className = "mini-btn reveal-fr" + (isRev ? " is-revealed" : "");
+          revBtn.textContent = isRev ? "Hide" : "Reveal";
+          revBtn.title = isRev ? "Hide from players" : "Reveal this response to players";
+          revBtn.addEventListener("click", () => {
+            update(ref(db, `liveState/responses/${key}`), { revealed: !isRev });
+          });
+
+          const rmBtn = document.createElement("button");
+          rmBtn.className = "mini-btn remove";
+          rmBtn.textContent = "×";
+          rmBtn.title = "Delete response";
+          rmBtn.addEventListener("click", () => {
+            remove(ref(db, `liveState/responses/${key}`));
+          });
+
+          actions.appendChild(revBtn);
+          actions.appendChild(rmBtn);
+          meta.appendChild(actions);
+        }
 
         const body = document.createElement("div");
         body.className = "fr-item-text";
@@ -2645,6 +2703,20 @@
         selectedChoice: null,
         updatedAt: Date.now()
       });
+    });
+
+    revealAllResponsesBtn.addEventListener("click", () => {
+      if (!isGameMaster) return;
+      const responses = (currentState && currentState.responses) || {};
+      const updates = {};
+      Object.keys(responses).forEach(k => {
+        if (responses[k] && typeof responses[k].text === "string") {
+          updates[`${k}/revealed`] = true;
+        }
+      });
+      if (Object.keys(updates).length > 0) {
+        update(responsesRef, updates);
+      }
     });
 
     clearResponsesBtn.addEventListener("click", () => {
