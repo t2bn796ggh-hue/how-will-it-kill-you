@@ -1517,8 +1517,7 @@
     }
 
     body.desktop-mode #answerBox {
-      grid-area: answer;
-      margin-top: 0;
+      margin-top: 4px;
       padding: 10px 14px;
     }
 
@@ -1634,6 +1633,12 @@
         <img id="cardImage" class="card-image hidden" alt="Card clue" />
         <div id="cardPrompt" class="card-prompt waiting-msg">Waiting for the Game Master to draw the first card...</div>
 
+        <!-- Shared Answer Box (Revealed just below the question, or GM Peek) -->
+        <div id="answerBox" class="answer-box">
+          <span id="answerLabel" class="answer-label">Answer</span>
+          <span id="answerText"></span>
+        </div>
+
         <!-- Multiple Choice Options (always visible when card has options in Columns F-I) -->
         <div id="choicesBox" class="choices-box hidden">
           <span id="choicesHint" class="choices-hint">Multiple Choice</span>
@@ -1674,12 +1679,6 @@
         <div class="score-empty">Waiting for players to join...</div>
       </div>
     </section>
-
-    <!-- Shared Answer Box (Revealed to all, or GM Peek below Buzz In) -->
-    <div id="answerBox" class="answer-box">
-      <span id="answerLabel" class="answer-label">Answer</span>
-      <span id="answerText"></span>
-    </div>
 
     <!-- Shared: Bottom Utility & Challenge Bar -->
     <div id="challengeBar" class="challenge-bar">
