@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -262,9 +263,16 @@
       50% { border-color: rgba(239, 68, 68, 0.95); }
     }
 
-    .buzz-btn {
+    .buzz-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
       width: 100%;
       margin-top: -4px;
+    }
+
+    .buzz-btn {
+      flex: 1;
       border: none;
       border-radius: 16px;
       padding: 18px;
@@ -1002,17 +1010,25 @@
     }
 
     .challenge-btn {
-      border: 1px solid rgba(168, 85, 247, 0.65);
-      background: linear-gradient(135deg, #7e22ce, #581c87);
+      width: 58px;
+      height: 58px;
+      min-width: 58px;
+      border: 1px solid rgba(168, 85, 247, 0.75);
+      background: linear-gradient(135deg, #9333ea, #581c87);
       color: #f3e8ff;
-      border-radius: 999px;
-      padding: 8px 18px;
-      font-size: 0.84rem;
+      border-radius: 50%;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 0.58rem;
       font-weight: 800;
-      letter-spacing: 0.04em;
+      line-height: 1.05;
+      letter-spacing: 0.01em;
       text-transform: uppercase;
       cursor: pointer;
-      box-shadow: 0 4px 12px rgba(126, 34, 206, 0.3);
+      box-shadow: 0 4px 14px rgba(126, 34, 206, 0.4);
       transition: transform 0.08s ease, opacity 0.15s ease, background 0.15s ease;
     }
 
@@ -1181,10 +1197,19 @@
       grid-area: subcontrols;
     }
 
-    body.desktop-mode #buzzBtn {
+    body.desktop-mode #buzzRow {
       grid-area: buzz;
+      margin-top: 0;
+    }
+    body.desktop-mode #buzzBtn {
       padding: 14px;
       font-size: 1.15rem;
+    }
+    body.desktop-mode #challengeBtn {
+      width: 50px;
+      height: 50px;
+      min-width: 50px;
+      font-size: 0.52rem;
     }
 
     body.desktop-mode #answerBox {
@@ -1198,9 +1223,6 @@
       margin-top: 0;
     }
 
-    body.desktop-mode #challengeBar .challenge-btn {
-      padding: 7px 16px;
-    }
     body.desktop-mode #challengeBar .reset-challenges-btn {
       padding: 7px 14px;
     }
@@ -1312,8 +1334,11 @@
 
     </main>
 
-    <!-- Shared: Big Buzz-In Button (Players + Game Master) -->
-    <button id="buzzBtn" class="buzz-btn hidden" disabled>Buzz In!</button>
+    <!-- Shared: Big Buzz-In Button + Small Purple Challenge Circle -->
+    <div id="buzzRow" class="buzz-row">
+      <button id="buzzBtn" class="buzz-btn hidden" disabled>Buzz In!</button>
+      <button id="challengeBtn" class="challenge-btn" title="Challenge!">🚩</button>
+    </div>
 
 
     <!-- Shared: Free Response Section (Players + Game Master type; GM sees all submissions) -->
@@ -1355,7 +1380,6 @@
 
     <!-- Shared: Challenge Button Bar (Very Bottom of Player & GM Screens) -->
     <div id="challengeBar" class="challenge-bar">
-      <button id="challengeBtn" class="challenge-btn">Challenge!</button>
       <button id="resetChallengesBtn" class="reset-challenges-btn hidden">Reset Challenges</button>
       <button id="newGameBtn" class="new-game-btn hidden" title="New Game (reset scores, challenges, buzzer, responses & reshuffle deck)" aria-label="New Game">☠️</button>
     </div>
@@ -2610,13 +2634,16 @@
       const myChallengeKey = playerName ? sanitizeKey(playerName) : "";
       if (!myChallengeName) {
         challengeBtn.disabled = true;
-        challengeBtn.textContent = "Enter name to Challenge";
+        challengeBtn.textContent = "🚩";
+        challengeBtn.title = "Enter your name above to Challenge";
       } else if (myChallengeKey && challengesUsed[myChallengeKey]) {
         challengeBtn.disabled = true;
-        challengeBtn.textContent = "Challenge Used";
+        challengeBtn.textContent = "Used";
+        challengeBtn.title = "Challenge Used";
       } else {
         challengeBtn.disabled = false;
-        challengeBtn.textContent = "Challenge!";
+        challengeBtn.textContent = "🚩";
+        challengeBtn.title = "Challenge!";
       }
 
       // Live Challenge Banner
