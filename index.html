@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -3320,36 +3319,47 @@
       playWrongBonk();
       const now = Date.now();
       lastWrongTs = now;
-      const eliminated = Array.isArray(currentState.eliminatedChoices)
+
+      const eliminated = Array.isArray(currentState && currentState.eliminatedChoices)
         ? [...currentState.eliminatedChoices]
         : [];
-      if (currentState.selectedChoice && !eliminated.includes(currentState.selectedChoice)) {
+      if (currentState && currentState.selectedChoice && !eliminated.includes(currentState.selectedChoice)) {
         eliminated.push(currentState.selectedChoice);
       }
+
       const pausedMs = currentState && typeof currentState.timerPausedRemainingMs === "number"
         ? currentState.timerPausedRemainingMs : 0;
       const buzzedName = currentState && currentState.buzzer && currentState.buzzer.name;
+
       const updates = {
         buzzer: null,
         selectedChoice: null,
         eliminatedChoices: eliminated,
-        lockedOutPlayers: currentState && currentState.lockedOutPlayers ? currentState.lockedOutPlayers : null,
         wrongTs: now,
         timerPausedRemainingMs: 0,
         updatedAt: now
       };
-      if (buzzedName) {
-        const bKey = sanitizeKey(buzzedName);
-        updates[`lockedOutPlayers/${bKey}`] = true;
-        runTransaction(ref(db, `liveState/scores/${bKey}`), (existing) => {
-          if (existing === null) return { name: buzzedName, score: -1 };
-          return { name: existing.name || buzzedName, score: (existing.score || 0) - 1 };
-        });
-      }
+
       if (pausedMs > 0) {
         updates.timerEndAt = now + pausedMs;
       }
-      update(liveRef, updates);
+
+      if (buzzedName) {
+        const bKey = sanitizeKey(buzzedName);
+        updates[`lockedOutPlayers/${bKey}`] = true;
+        const scoreRef = ref(db, `liveState/scores/${bKey}`);
+        runTransaction(scoreRef, (existing) => {
+          if (existing === null) return { name: buzzedName, score: -1 };
+          return { name: existing.name || buzzedName, score: (existing.score || 0) - 1 };
+        }).catch(() => {
+          const prevScore = (currentState && currentState.scores && currentState.scores[bKey] && currentState.scores[bKey].score) || 0;
+          update(scoreRef, { name: buzzedName, score: prevScore - 1 });
+        });
+      }
+
+      update(liveRef, updates).catch(err => {
+        showStatus("Firebase write error: " + err.message);
+      });
     });
 
     correctBuzzBtn.addEventListener("click", () => {
