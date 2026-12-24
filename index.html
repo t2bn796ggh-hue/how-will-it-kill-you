@@ -2834,59 +2834,12 @@
 
         if (isMyTurn && !isEliminated && !selected) {
           btn.addEventListener("click", () => {
-            const ans = (card.answer || "").trim().toUpperCase();
-            const optUpper = (optText || "").trim().toUpperCase();
-            const isCorrect =
-              ans === letter ||
-              ans.startsWith(letter + ")") ||
-              ans.startsWith(letter + ".") ||
-              ans.startsWith(letter + ":") ||
-              ans.startsWith(letter + " ") ||
-              (optUpper && ans === optUpper);
-
-            const nowTs = Date.now();
-            const pName = playerName;
-            const pKey = sanitizeKey(pName);
-            const prevEliminated = Array.isArray(currentState.eliminatedChoices) ? [...currentState.eliminatedChoices] : [];
-            const prevPausedMs = currentState && typeof currentState.timerPausedRemainingMs === "number"
-              ? currentState.timerPausedRemainingMs : 0;
-
-            if (isCorrect) {
-              runTransaction(ref(db, `liveState/scores/${pKey}`), (existing) => {
-                if (existing === null) return { name: pName, score: 2 };
-                return { name: existing.name || pName, score: (existing.score || 0) + 2 };
-              });
-              update(liveRef, {
-                selectedChoice: letter,
-                correctTs: nowTs,
-                revealed: true,
-                timerEndAt: 0,
-                timerPausedRemainingMs: 0,
-                timerDurationMs: 0,
-                updatedAt: nowTs
-              });
-            } else {
-              playWrongBonk();
-              if (!prevEliminated.includes(letter)) prevEliminated.push(letter);
-              runTransaction(ref(db, `liveState/scores/${pKey}`), (existing) => {
-                if (existing === null) return { name: pName, score: -1 };
-                return { name: existing.name || pName, score: (existing.score || 0) - 1 };
-              });
-              const stealUpdates = {
-                buzzer: null,
-                selectedChoice: null,
-                eliminatedChoices: prevEliminated,
-                [`lockedOutPlayers/${pKey}`]: true,
-                wrongTs: nowTs,
-                timerPausedRemainingMs: 0,
-                updatedAt: nowTs
-              };
-              if (prevPausedMs > 0) {
-                stealUpdates.timerEndAt = nowTs + prevPausedMs;
-              }
-              update(liveRef, stealUpdates);
-              showStatus(`Incorrect! ${pName} -1 pt & locked out of stealing.`);
-            }
+            update(liveRef, {
+              selectedChoice: letter,
+              updatedAt: Date.now()
+            }).catch(err => {
+              showStatus("Firebase write error: " + err.message);
+            });
           });
         }
 
@@ -3364,7 +3317,6 @@
 
     wrongBuzzBtn.addEventListener("click", () => {
       if (!isGameMaster) return;
-      playWrongBonk();
       const now = Date.now();
       const eliminated = Array.isArray(currentState.eliminatedChoices)
         ? [...currentState.eliminatedChoices]
@@ -3379,11 +3331,18 @@
         buzzer: null,
         selectedChoice: null,
         eliminatedChoices: eliminated,
+        lockedOutPlayers: currentState && currentState.lockedOutPlayers ? currentState.lockedOutPlayers : null,
+        wrongTs: now,
         timerPausedRemainingMs: 0,
         updatedAt: now
       };
       if (buzzedName) {
-        updates[`lockedOutPlayers/${sanitizeKey(buzzedName)}`] = true;
+        const bKey = sanitizeKey(buzzedName);
+        updates[`lockedOutPlayers/${bKey}`] = true;
+        runTransaction(ref(db, `liveState/scores/${bKey}`), (existing) => {
+          if (existing === null) return { name: buzzedName, score: -1 };
+          return { name: existing.name || buzzedName, score: (existing.score || 0) - 1 };
+        });
       }
       if (pausedMs > 0) {
         updates.timerEndAt = now + pausedMs;
@@ -3393,15 +3352,26 @@
 
     correctBuzzBtn.addEventListener("click", () => {
       if (!isGameMaster) return;
+      const now = Date.now();
+      const buzzedName = currentState && currentState.buzzer && currentState.buzzer.name;
       stopTimerAudio();
       lastTimerEndAt = 0;
+      if (buzzedName) {
+        const bKey = sanitizeKey(buzzedName);
+        runTransaction(ref(db, `liveState/scores/${bKey}`), (existing) => {
+          if (existing === null) return { name: buzzedName, score: 2 };
+          return { name: existing.name || buzzedName, score: (existing.score || 0) + 2 };
+        });
+      }
       update(liveRef, {
         buzzer: null,
         selectedChoice: null,
+        revealed: true,
+        correctTs: now,
         timerEndAt: 0,
         timerPausedRemainingMs: 0,
         timerDurationMs: 0,
-        updatedAt: Date.now()
+        updatedAt: now
       });
     });
 
