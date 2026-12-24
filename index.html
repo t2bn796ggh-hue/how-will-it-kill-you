@@ -273,8 +273,8 @@
 
     .buzz-img-btn {
       position: absolute;
-      top: 12px;
-      right: 12px;
+      top: 24px;
+      right: 14px;
       z-index: 10;
       width: 64px;
       height: 64px;
@@ -500,18 +500,67 @@
       color: #fff;
     }
 
+    /* Unified Fantasy Gold + Deep Blue Theme for Question, Free Response & Scoreboard */
+    .card,
+    .free-response,
+    .scoreboard {
+      position: relative;
+      background: linear-gradient(160deg, rgba(15, 32, 56, 0.94), rgba(10, 21, 38, 0.97));
+      border: 2px solid #c99b49;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow:
+        inset 0 0 0 3px rgba(15, 32, 56, 0.9),
+        inset 0 0 0 4px rgba(212, 175, 55, 0.45),
+        0 12px 28px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(4px);
+    }
+
+    .card::before,
+    .free-response::before,
+    .scoreboard::before {
+      content: "";
+      position: absolute;
+      inset: 4px;
+      border: 1px solid rgba(235, 198, 108, 0.28);
+      border-radius: 12px;
+      pointer-events: none;
+    }
+
     /* Card */
     .card {
-      position: relative;
-      background: rgba(30, 41, 59, 0.92);
-      border: 1px solid var(--card-border);
-      border-radius: 18px;
-      padding: 20px;
+      margin-top: 16px;
+      padding-top: 28px;
       display: flex;
       flex-direction: column;
       gap: 12px;
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
-      backdrop-filter: blur(4px);
+    }
+
+    /* GM-only floating oval tabs along the upper border of the Question Card */
+    .card-gm-tabs {
+      position: absolute;
+      top: -17px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 15;
+      pointer-events: none;
+    }
+
+    .card-gm-tabs .action-btn {
+      pointer-events: auto;
+      flex: 0 0 auto;
+      border-radius: 999px;
+      padding: 5px 14px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      line-height: 1.2;
+      border: 1.5px solid #e5c16c;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+      clip-path: none;
     }
 
     .card-meta {
@@ -681,29 +730,30 @@
     .action-btn:active { transform: scale(0.98); }
     .action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
-    #prevBtn {
-      background: var(--warn);
-      color: #0f172a;
-      flex: 0.75;
-      border-radius: 0;
-      clip-path: polygon(16px 0%, 100% 0%, 100% 100%, 16px 100%, 0% 50%);
-      padding-left: 22px;
-      padding-right: 10px;
-    }
+    /* Prev & Next: subtle burnished gold ovals */
+    #prevBtn,
     #drawBtn {
-      background: var(--accent);
-      color: #fff;
-      flex: 1.05;
-      border-radius: 0;
-      clip-path: polygon(0% 0%, calc(100% - 16px) 0%, 100% 50%, calc(100% - 16px) 100%, 0% 100%);
-      padding-left: 10px;
-      padding-right: 22px;
+      background: linear-gradient(180deg, #5c4928 0%, #3d301a 100%);
+      color: #fde6b1;
+      padding: 5px 14px;
     }
+
+    #prevBtn:hover:not(:disabled),
+    #drawBtn:hover:not(:disabled) {
+      background: linear-gradient(180deg, #755d34 0%, #4e3d21 100%);
+      color: #fff;
+    }
+
+    /* Reveal: glowing emerald green oval */
     #revealBtn {
-      background: var(--success);
-      color: #052e16;
-      flex: 1;
-      border-radius: 999px;
+      background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+      color: #ffffff;
+      border-color: #86efac;
+      box-shadow: 0 0 12px rgba(34, 197, 94, 0.45), 0 4px 10px rgba(0, 0, 0, 0.5);
+    }
+
+    #revealBtn:hover:not(:disabled) {
+      background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
     }
 
     .sub-controls {
@@ -745,7 +795,9 @@
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.08em;
-      color: var(--muted);
+      color: #e5c16c;
+      border-bottom: 1px solid rgba(201, 155, 73, 0.3);
+      padding-bottom: 8px;
     }
 
     .fr-row {
@@ -881,7 +933,9 @@
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.08em;
-      color: var(--muted);
+      color: #e5c16c;
+      border-bottom: 1px solid rgba(201, 155, 73, 0.3);
+      padding-bottom: 8px;
     }
 
     .score-list {
@@ -1224,12 +1278,11 @@
       height: 100%;
       display: grid;
       grid-template-columns: 1.35fr 1fr 0.85fr;
-      grid-template-rows: auto auto auto auto auto 1fr auto auto auto;
+      grid-template-rows: auto auto auto auto 1fr auto auto auto;
       grid-template-areas:
         "header header header"
         "buzzer buzzer buzzer"
         "decks fr scores"
-        "controls fr scores"
         "card fr scores"
         ". fr scores"
         "answer fr scores"
@@ -1418,17 +1471,14 @@
       <div id="deckPills" class="deck-bar"></div>
     </div>
 
-    <!-- Game Master only: Controls -->
-    <div id="gmControls" class="controls hidden">
-      <button id="prevBtn" class="action-btn" disabled>Back</button>
-      <button id="drawBtn" class="action-btn" disabled>Next Card</button>
-      <button id="revealBtn" class="action-btn" disabled>Reveal</button>
-    </div>
-
-
-
     <!-- Shared Card Display -->
     <main class="card">
+      <!-- Game Master only: Floating Oval Tabs on Upper Border -->
+      <div id="gmControls" class="card-gm-tabs hidden">
+        <button id="prevBtn" class="action-btn" disabled>◀ Prev</button>
+        <button id="drawBtn" class="action-btn" disabled>Next ▶</button>
+        <button id="revealBtn" class="action-btn" disabled>Reveal</button>
+      </div>
       <button id="buzzBtn" class="buzz-img-btn hidden" title="Buzz In!" aria-label="Buzz In!" disabled>
         <img src="./buzzer.jpg" alt="Buzz In" />
       </button>
