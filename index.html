@@ -310,14 +310,56 @@
       box-shadow: none;
     }
 
-    /* Deck Selector (Sleek wrapping pill wall) */
+    /* Deck Selector (Round PNG badges + long-press & ☰ All fallback) */
     .deck-bar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 8px;
       width: 100%;
+    }
+
+    .deck-img-btn {
+      width: 52px;
+      height: 52px;
+      padding: 0;
+      background: transparent;
+      border: 2px solid transparent;
+      border-radius: 50%;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.14s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    .deck-img-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      border-radius: 50%;
+      display: block;
+      pointer-events: none;
+      -webkit-user-drag: none;
+      user-select: none;
+    }
+
+    .deck-img-btn:hover {
+      transform: translateY(-1px) scale(1.06);
+    }
+
+    .deck-img-btn:active {
+      transform: scale(0.94);
+    }
+
+    .deck-img-btn.active {
+      border-color: #ef4444;
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.7), 0 0 0 2px rgba(252, 165, 165, 0.4);
     }
 
     .deck-btn {
@@ -334,6 +376,9 @@
       cursor: pointer;
       transition: all 0.16s ease;
       line-height: 1.25;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
     }
 
     .deck-btn:hover {
@@ -353,6 +398,83 @@
       color: #fff;
       box-shadow: 0 2px 10px rgba(239, 68, 68, 0.35);
       font-weight: 700;
+    }
+
+    .deck-all-pill {
+      background: rgba(30, 41, 59, 0.85);
+      color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.45);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      line-height: 1.2;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .deck-all-pill:hover {
+      background: rgba(51, 65, 85, 0.95);
+      border-color: rgba(203, 213, 225, 0.75);
+      color: #fff;
+    }
+
+    /* All Decks Modal Grid */
+    .deck-picker-modal {
+      max-width: 480px;
+    }
+
+    .deck-picker-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+      gap: 12px 10px;
+      max-height: 62vh;
+      overflow-y: auto;
+      padding: 4px 2px;
+    }
+
+    .deck-grid-item {
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 12px;
+      padding: 8px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      color: #e2e8f0;
+      transition: all 0.15s ease;
+      text-align: center;
+    }
+
+    .deck-grid-item:hover {
+      background: rgba(51, 65, 85, 0.7);
+      border-color: rgba(148, 163, 184, 0.55);
+      transform: translateY(-1px);
+    }
+
+    .deck-grid-item.active {
+      border-color: #ef4444;
+      background: rgba(239, 68, 68, 0.16);
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.35);
+    }
+
+    .deck-grid-item img {
+      width: 58px;
+      height: 58px;
+      object-fit: contain;
+      border-radius: 50%;
+      display: block;
+    }
+
+    .deck-grid-label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      line-height: 1.15;
+      color: #f1f5f9;
+      word-break: break-word;
     }
 
     .reshuffle-icon-btn {
@@ -1156,6 +1278,10 @@
       padding: 5px 10px;
       font-size: 0.8rem;
     }
+    body.desktop-mode .deck-img-btn {
+      width: 44px;
+      height: 44px;
+    }
 
     body.desktop-mode main.card {
       grid-area: card;
@@ -1283,9 +1409,10 @@
       <button id="dismissChallengeBtn" class="clear-buzz-btn hidden">Dismiss</button>
     </div>
 
-    <!-- Game Master only: Sleek Wrapping Deck Pills + Reshuffle -->
+    <!-- Game Master only: Round PNG Deck Badges (tap = draw, long-press 500ms = all decks) + ☰ All fallback -->
     <div id="deckBar" class="deck-bar hidden">
       <div id="deckPills" class="deck-bar" style="width:auto; flex:1;"></div>
+      <button id="deckAllBtn" class="deck-all-pill" title="Show all deck categories" aria-label="Show all deck categories">☰ All</button>
     </div>
 
     <!-- Game Master only: Controls -->
@@ -1392,6 +1519,17 @@
         <button id="switchAllowBtn" class="switch-allow-btn">Allow</button>
         <button id="switchDenyBtn" class="switch-deny-btn">Deny</button>
       </div>
+    </div>
+  </div>
+
+  <!-- All Decks Modal (opened by 500ms long-press on any deck badge or ☰ All pill) -->
+  <div id="deckPickerBackdrop" class="gm-picker-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="deckPickerTitle">
+    <div class="gm-picker-modal deck-picker-modal">
+      <div class="gm-picker-header">
+        <span id="deckPickerTitle">🃏 Choose a Deck</span>
+        <button id="deckPickerCloseBtn" class="gm-picker-close" aria-label="Close">×</button>
+      </div>
+      <div id="deckPickerGrid" class="deck-picker-grid"></div>
     </div>
   </div>
 
@@ -1677,6 +1815,10 @@
     const revealAllResponsesBtn = document.getElementById("revealAllResponsesBtn");
     const deckBarEl = document.getElementById("deckBar");
     const deckPillsEl = document.getElementById("deckPills");
+    const deckAllBtn = document.getElementById("deckAllBtn");
+    const deckPickerBackdrop = document.getElementById("deckPickerBackdrop");
+    const deckPickerCloseBtn = document.getElementById("deckPickerCloseBtn");
+    const deckPickerGrid = document.getElementById("deckPickerGrid");
     const cardDeckEl = document.getElementById("cardDeck");
     const cardCounterEl = document.getElementById("cardCounter");
     const cardTitleEl = document.getElementById("cardTitle");
@@ -2153,22 +2295,122 @@
       pushCardToLive(cardHistory[historyCursor]);
     }
 
+    function getDeckImageFile(deckName) {
+      const slug = (deckName || "")
+        .toLowerCase()
+        .replace(/&/g, "and")
+        .replace(/[?'".,!]/g, "")
+        .replace(/\s+/g, "-")
+        .replace(/-+/g, "-")
+        .trim();
+      return `./${slug}.png`;
+    }
+
+    function selectDeckAndDraw(deckName) {
+      selectedDeck = deckName;
+      if (!deckPools[selectedDeck] || deckPools[selectedDeck].length === 0) {
+        refillPool(selectedDeck);
+      }
+      document.querySelectorAll("#deckPills [data-deck], #deckPickerGrid [data-deck]").forEach(el => {
+        el.classList.toggle("active", el.dataset.deck === deckName);
+      });
+      drawNextCard();
+    }
+
+    function openDeckPicker() {
+      if (!isGameMaster || !deckPickerGrid) return;
+      deckPickerGrid.innerHTML = "";
+      ["All Decks", ...decks].forEach(deckName => {
+        const item = document.createElement("button");
+        item.className = "deck-grid-item" + (deckName === selectedDeck ? " active" : "");
+        item.dataset.deck = deckName;
+
+        const img = document.createElement("img");
+        img.src = getDeckImageFile(deckName);
+        img.alt = deckName;
+        img.draggable = false;
+        img.onerror = () => { img.style.display = "none"; };
+
+        const label = document.createElement("span");
+        label.className = "deck-grid-label";
+        label.textContent = deckName;
+
+        item.appendChild(img);
+        item.appendChild(label);
+        item.addEventListener("click", () => {
+          deckPickerBackdrop.classList.add("hidden");
+          selectDeckAndDraw(deckName);
+        });
+        deckPickerGrid.appendChild(item);
+      });
+      deckPickerBackdrop.classList.remove("hidden");
+    }
+
+    if (deckAllBtn) deckAllBtn.addEventListener("click", openDeckPicker);
+    if (deckPickerCloseBtn) {
+      deckPickerCloseBtn.addEventListener("click", () => deckPickerBackdrop.classList.add("hidden"));
+    }
+    if (deckPickerBackdrop) {
+      deckPickerBackdrop.addEventListener("click", (e) => {
+        if (e.target === deckPickerBackdrop) deckPickerBackdrop.classList.add("hidden");
+      });
+    }
+
     function renderDeckButtons() {
       if (!isGameMaster || !deckPillsEl) return;
       deckPillsEl.innerHTML = "";
       ["All Decks", ...decks].forEach(deckName => {
         const btn = document.createElement("button");
-        btn.className = "deck-btn" + (deckName === selectedDeck ? " active" : "");
-        btn.textContent = deckName;
-        btn.addEventListener("click", () => {
-          selectedDeck = deckName;
-          if (!deckPools[selectedDeck] || deckPools[selectedDeck].length === 0) {
-            refillPool(selectedDeck);
+        btn.className = "deck-img-btn" + (deckName === selectedDeck ? " active" : "");
+        btn.dataset.deck = deckName;
+        btn.title = `${deckName} (Hold for all decks)`;
+        btn.setAttribute("aria-label", deckName);
+
+        const img = document.createElement("img");
+        img.src = getDeckImageFile(deckName);
+        img.alt = deckName;
+        img.draggable = false;
+        img.onerror = () => {
+          btn.className = "deck-btn" + (deckName === selectedDeck ? " active" : "");
+          btn.textContent = deckName;
+        };
+        btn.appendChild(img);
+
+        // Exact 500ms long-press detection (works on mobile touch & desktop mouse)
+        let pressTimer = null;
+        let longPressTriggered = false;
+
+        const cancelPress = () => {
+          if (pressTimer) {
+            clearTimeout(pressTimer);
+            pressTimer = null;
           }
-          document.querySelectorAll("#deckPills .deck-btn").forEach(b => b.classList.remove("active"));
-          btn.classList.add("active");
-          drawNextCard();
+        };
+
+        btn.addEventListener("contextmenu", (e) => e.preventDefault());
+
+        btn.addEventListener("pointerdown", () => {
+          longPressTriggered = false;
+          cancelPress();
+          pressTimer = setTimeout(() => {
+            longPressTriggered = true;
+            openDeckPicker();
+          }, 500);
         });
+
+        btn.addEventListener("pointerup", cancelPress);
+        btn.addEventListener("pointercancel", cancelPress);
+        btn.addEventListener("pointerleave", cancelPress);
+
+        btn.addEventListener("click", (e) => {
+          if (longPressTriggered) {
+            e.preventDefault();
+            longPressTriggered = false;
+            return;
+          }
+          selectDeckAndDraw(deckName);
+        });
+
         deckPillsEl.appendChild(btn);
       });
     }
@@ -2935,4 +3177,3 @@
   </script>
 </body>
 </html>
-
