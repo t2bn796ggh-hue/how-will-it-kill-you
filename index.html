@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1517,7 +1518,8 @@
     }
 
     body.desktop-mode #answerBox {
-      margin-top: 4px;
+      grid-area: answer;
+      margin-top: 0;
       padding: 10px 14px;
     }
 
@@ -1679,6 +1681,9 @@
         <div class="score-empty">Waiting for players to join...</div>
       </div>
     </section>
+
+    <!-- GM-only bottom anchor for answer/peek box -->
+    <div id="gmAnswerAnchor"></div>
 
     <!-- Shared: Bottom Utility & Challenge Bar -->
     <div id="challengeBar" class="challenge-bar">
@@ -2111,6 +2116,26 @@
     const choicesHintEl = document.getElementById("choicesHint");
     const choicesListEl = document.getElementById("choicesList");
     const answerBoxEl = document.getElementById("answerBox");
+    const gmAnswerAnchorEl = document.getElementById("gmAnswerAnchor");
+    const cardBodyScrollEl = document.querySelector(".card-body-scroll");
+
+    function syncAnswerBoxPlacement() {
+      if (!answerBoxEl) return;
+      if (isGameMaster && gmAnswerAnchorEl) {
+        if (answerBoxEl.parentElement !== gmAnswerAnchorEl) {
+          gmAnswerAnchorEl.appendChild(answerBoxEl);
+        }
+      } else if (cardBodyScrollEl) {
+        const choicesBox = document.getElementById("choicesBox");
+        if (answerBoxEl.parentElement !== cardBodyScrollEl || (choicesBox && answerBoxEl.nextElementSibling !== choicesBox)) {
+          if (choicesBox) {
+            cardBodyScrollEl.insertBefore(answerBoxEl, choicesBox);
+          } else {
+            cardBodyScrollEl.appendChild(answerBoxEl);
+          }
+        }
+      }
+    }
     const answerLabelEl = document.getElementById("answerLabel");
     const answerTextEl = document.getElementById("answerText");
     const gmControlsEl = document.getElementById("gmControls");
@@ -2246,6 +2271,7 @@
         gmPickerBackdrop.classList.add("hidden");
         becomeGMBtn.classList.toggle("hidden", !myKey || hasGM);
       }
+      syncAnswerBoxPlacement();
       syncPlayerJoinUI();
     }
 
