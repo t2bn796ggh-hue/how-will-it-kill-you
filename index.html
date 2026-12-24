@@ -310,7 +310,7 @@
       box-shadow: none;
     }
 
-    /* Deck Selector (Round PNG badges + long-press & ☰ All fallback) */
+    /* Deck Selector (Round PNG badges + long-press modal) */
     .deck-bar {
       display: flex;
       flex-wrap: wrap;
@@ -398,30 +398,6 @@
       color: #fff;
       box-shadow: 0 2px 10px rgba(239, 68, 68, 0.35);
       font-weight: 700;
-    }
-
-    .deck-all-pill {
-      background: rgba(30, 41, 59, 0.85);
-      color: #e2e8f0;
-      border: 1px solid rgba(148, 163, 184, 0.45);
-      border-radius: 999px;
-      padding: 6px 12px;
-      height: 36px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.78rem;
-      font-weight: 700;
-      cursor: pointer;
-      line-height: 1.2;
-      transition: all 0.15s ease;
-      white-space: nowrap;
-    }
-
-    .deck-all-pill:hover {
-      background: rgba(51, 65, 85, 0.95);
-      border-color: rgba(203, 213, 225, 0.75);
-      color: #fff;
     }
 
     /* All Decks Modal Grid */
@@ -1466,7 +1442,7 @@
       <button id="dismissChallengeBtn" class="clear-buzz-btn hidden">Dismiss</button>
     </div>
 
-    <!-- Game Master only: Round PNG Deck Badges (tap = draw, long-press 500ms = all decks) + inline ☰ All fallback -->
+    <!-- Game Master only: Round PNG Deck Badges (tap = draw, long-press 500ms = all decks) -->
     <div id="deckBar" class="deck-bar hidden">
       <div id="deckPills" class="deck-bar"></div>
     </div>
@@ -1575,7 +1551,7 @@
     </div>
   </div>
 
-  <!-- All Decks Modal (opened by 500ms long-press on any deck badge or ☰ All pill) -->
+  <!-- All Decks Modal (opened by 500ms long-press on any deck badge) -->
   <div id="deckPickerBackdrop" class="gm-picker-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="deckPickerTitle">
     <div class="gm-picker-modal deck-picker-modal">
       <div class="gm-picker-header">
@@ -2469,15 +2445,6 @@
         deckPillsEl.appendChild(btn);
       });
 
-      // Append ☰ All pill inline at the end of the wrapping deck badges
-      const allBtn = document.createElement("button");
-      allBtn.id = "deckAllBtn";
-      allBtn.className = "deck-all-pill";
-      allBtn.title = "Show all deck categories";
-      allBtn.setAttribute("aria-label", "Show all deck categories");
-      allBtn.textContent = "☰ All";
-      allBtn.addEventListener("click", openDeckPicker);
-      deckPillsEl.appendChild(allBtn);
     }
 
     function renderChoices(card, state) {
