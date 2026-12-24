@@ -128,32 +128,68 @@
       height: 18px;
     }
 
-    /* Shared 30s Timer Button (Green idle -> Red active) */
+    /* Shared PNG Stopwatch Timer Buttons (30s & 60s) */
     .timer-btn {
-      background: var(--success);
-      color: #052e16;
-      border: 1px solid rgba(16, 185, 129, 0.65);
-      border-radius: 999px;
-      padding: 6px 14px;
-      font-size: 0.85rem;
-      font-weight: 800;
-      letter-spacing: 0.02em;
+      position: relative;
+      width: 52px;
+      height: 52px;
+      padding: 0;
+      border-radius: 50%;
+      border: 2px solid rgba(201, 155, 73, 0.7);
+      background: rgba(15, 32, 56, 0.85);
       cursor: pointer;
-      transition: background 0.15s ease, transform 0.08s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      transition: transform 0.1s ease, box-shadow 0.18s ease, border-color 0.18s ease;
     }
 
-    .timer-btn:active { transform: scale(0.97); }
+    .timer-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      pointer-events: none;
+    }
+
+    .timer-countdown-badge {
+      position: absolute;
+      bottom: 2px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(185, 28, 28, 0.95);
+      color: #fff;
+      border: 1px solid #fca5a5;
+      border-radius: 999px;
+      padding: 0 5px;
+      font-size: 0.65rem;
+      font-weight: 900;
+      line-height: 1.25;
+      display: none;
+      pointer-events: none;
+    }
+
+    .timer-btn.active .timer-countdown-badge {
+      display: inline-block;
+    }
+
+    .timer-btn:hover:not(:disabled) {
+      transform: scale(1.06);
+      border-color: #f5d07a;
+    }
+
+    .timer-btn:active:not(:disabled) { transform: scale(0.94); }
 
     .timer-btn.active {
-      background: var(--accent);
-      color: #fff;
-      border-color: rgba(239, 68, 68, 0.85);
+      border-color: #ef4444;
       animation: pulseTimer 1s ease-in-out infinite;
     }
 
     .timer-btn:disabled {
       cursor: default;
-      opacity: 0.95;
+      opacity: 0.85;
     }
 
     @keyframes pulseTimer {
@@ -1528,7 +1564,14 @@
         <button id="rulesBtn" class="rules-btn" title="View game rules" aria-label="View game rules">📜 Rules</button>
         <button id="crownGMBtn" class="crown-gm-btn hidden" title="Pick a new Game Master" aria-label="Pick a new Game Master">👑</button>
         <button id="becomeGMBtn" class="become-gm-btn hidden">👑 Become GM</button>
-        <button id="timerBtn" class="timer-btn">⏱ 30s Timer</button>
+        <button id="timer30Btn" class="timer-btn" title="30-second timer" aria-label="30-second timer">
+          <img src="./timer-30s.png" alt="30s Timer" />
+          <span id="timer30Badge" class="timer-countdown-badge"></span>
+        </button>
+        <button id="timer60Btn" class="timer-btn" title="60-second timer" aria-label="60-second timer">
+          <img src="./timer-60s.png" alt="60s Timer" />
+          <span id="timer60Badge" class="timer-countdown-badge"></span>
+        </button>
       </div>
     </header>
 
@@ -1690,8 +1733,10 @@
     </div>
   </div>
 
-  <!-- Custom timer audio (jeopardy.mp3 in same GitHub folder as index.html) -->
+  <!-- Custom 30s timer audio (jeopardy.mp3 in same GitHub folder as index.html) -->
   <audio id="timerAudio" src="./jeopardy.mp3" preload="auto"></audio>
+  <!-- Custom 60s timer audio (jeopardy-60.mp3 in same GitHub folder as index.html) -->
+  <audio id="timer60Audio" src="./jeopardy-60.mp3" preload="auto"></audio>
   <!-- Custom player buzz-in audio (buzzer.mp3 in same GitHub folder as index.html) -->
   <audio id="buzzerAudio" src="./buzzer.mp3" preload="auto"></audio>
 
@@ -1738,13 +1783,19 @@
     const urlRequestsGM = new URLSearchParams(window.location.search).get("mode") === "gm";
     let isGameMaster = false;
 
-    // Timer Settings
-    const TIMER_DURATION_MS = 30000;
-    const timerBtn = document.getElementById("timerBtn");
+    // Timer Settings (30s & 60s)
+    const TIMER_30_MS = 30000;
+    const TIMER_60_MS = 60000;
+    const timer30Btn = document.getElementById("timer30Btn");
+    const timer60Btn = document.getElementById("timer60Btn");
+    const timer30Badge = document.getElementById("timer30Badge");
+    const timer60Badge = document.getElementById("timer60Badge");
     const timerAudio = document.getElementById("timerAudio");
+    const timer60Audio = document.getElementById("timer60Audio");
     const buzzerAudio = document.getElementById("buzzerAudio");
     let timerInterval = null;
     let lastTimerEndAt = 0;
+    let activeTimerAudio = null;
 
     // Built-in Web Audio API sound effects (always ON by default, wrapped in try/catch)
     let audioCtx = null;
@@ -1881,44 +1932,70 @@
 
     function stopTimerAudio() {
       try {
-        timerAudio.pause();
-        timerAudio.currentTime = 0;
+        [timerAudio, timer60Audio].forEach(el => {
+          if (el) {
+            el.pause();
+            el.currentTime = 0;
+          }
+        });
+        activeTimerAudio = null;
       } catch (e) {}
     }
 
-    function startTimerAudio() {
+    function startTimerAudio(durationMs) {
       try {
-        timerAudio.currentTime = 0;
-        const p = timerAudio.play();
-        if (p && typeof p.catch === "function") p.catch(() => {});
+        stopTimerAudio();
+        const el = durationMs > TIMER_30_MS ? timer60Audio : timerAudio;
+        activeTimerAudio = el;
+        el.currentTime = 0;
+        const p = el.play();
+        if (p && typeof p.catch === "function") {
+          p.catch(() => {
+            if (el === timer60Audio && timerAudio) {
+              activeTimerAudio = timerAudio;
+              timerAudio.currentTime = 0;
+              const fallback = timerAudio.play();
+              if (fallback && typeof fallback.catch === "function") fallback.catch(() => {});
+            }
+          });
+        }
       } catch (e) {}
     }
 
     // Synced Timer UI update (runs on everyone's screen)
-    function syncTimerUI(timerEndAt) {
+    function syncTimerUI(timerEndAt, timerDurationMs) {
       if (timerInterval) {
         clearInterval(timerInterval);
         timerInterval = null;
       }
 
       const endAt = typeof timerEndAt === "number" ? timerEndAt : 0;
+      const durationMs = typeof timerDurationMs === "number" && timerDurationMs > 0 ? timerDurationMs : TIMER_30_MS;
+      const is60 = durationMs > TIMER_30_MS;
+      const activeBtn = is60 ? timer60Btn : timer30Btn;
+      const activeBadge = is60 ? timer60Badge : timer30Badge;
       const now = Date.now();
 
       if (endAt > now) {
-        // Newly activated timer -> start jeopardy.mp3
         if (endAt !== lastTimerEndAt) {
           lastTimerEndAt = endAt;
-          startTimerAudio();
+          startTimerAudio(durationMs);
         }
-        timerBtn.classList.add("active");
+        timer30Btn.classList.remove("active");
+        timer60Btn.classList.remove("active");
+        timer30Badge.textContent = "";
+        timer60Badge.textContent = "";
+        activeBtn.classList.add("active");
 
         const tick = () => {
           const remainingMs = endAt - Date.now();
           if (remainingMs <= 0) {
             clearInterval(timerInterval);
             timerInterval = null;
-            timerBtn.classList.remove("active");
-            timerBtn.textContent = "⏱ 30s Timer";
+            timer30Btn.classList.remove("active");
+            timer60Btn.classList.remove("active");
+            timer30Badge.textContent = "";
+            timer60Badge.textContent = "";
             stopTimerAudio();
             if (lastTimerEndAt === endAt) {
               lastTimerEndAt = 0;
@@ -1926,14 +2003,18 @@
             return;
           }
           const secs = Math.ceil(remainingMs / 1000);
-          timerBtn.textContent = isGameMaster ? `⏹ ${secs}s (Stop)` : `⏱ ${secs}s`;
+          activeBadge.textContent = `${secs}s`;
+          activeBtn.title = isGameMaster ? `Stop ${secs}s timer` : `${secs}s remaining`;
         };
         tick();
         timerInterval = setInterval(tick, 250);
       } else {
-        // Timer idle / stopped
-        timerBtn.classList.remove("active");
-        timerBtn.textContent = "⏱ 30s Timer";
+        timer30Btn.classList.remove("active");
+        timer60Btn.classList.remove("active");
+        timer30Badge.textContent = "";
+        timer60Badge.textContent = "";
+        timer30Btn.title = "30-second timer";
+        timer60Btn.title = "60-second timer";
         if (lastTimerEndAt !== 0) {
           stopTimerAudio();
           lastTimerEndAt = 0;
@@ -2090,7 +2171,8 @@
         clearResponsesBtn.classList.remove("hidden");
         becomeGMBtn.classList.add("hidden");
         crownGMBtn.classList.remove("hidden");
-        timerBtn.disabled = false;
+        timer30Btn.disabled = false;
+        timer60Btn.disabled = false;
         drawBtn.disabled = allCards.length === 0;
         freeResponseInput.placeholder = "Type your Game Master response...";
 
@@ -2114,7 +2196,8 @@
         gmResponsesListEl.classList.remove("hidden");
         revealAllResponsesBtn.classList.add("hidden");
         clearResponsesBtn.classList.add("hidden");
-        timerBtn.disabled = true;
+        timer30Btn.disabled = true;
+        timer60Btn.disabled = true;
         freeResponseInput.placeholder = "Type your response...";
         // Show "Become GM" button only if no one is currently GM and this user has entered a name
         crownGMBtn.classList.add("hidden");
@@ -2417,6 +2500,7 @@
         eliminatedChoices: [],
         showChoices: true,
         timerEndAt: 0,
+        timerDurationMs: 0,
         correctTs: null,
         responses: null,
         cardHistory,
@@ -3010,7 +3094,10 @@
       }
 
       // Sync 30s timer button & audio for everyone
-      syncTimerUI(state && state.timerEndAt ? state.timerEndAt : 0);
+      syncTimerUI(
+        state && state.timerEndAt ? state.timerEndAt : 0,
+        state && state.timerDurationMs ? state.timerDurationMs : TIMER_30_MS
+      );
 
       // Clear local response input/status when a new card is drawn
       if (!state || Object.keys(responses).length === 0) {
@@ -3140,16 +3227,23 @@
     }
 
     // Game Master Actions (always attached, guarded by current isGameMaster status)
-    timerBtn.addEventListener("click", () => {
+    function toggleTimer(durationMs) {
       if (!isGameMaster) return;
-      const currentlyActive = currentState && currentState.timerEndAt && currentState.timerEndAt > Date.now();
+      const now = Date.now();
+      const currentlyActive = currentState && currentState.timerEndAt && currentState.timerEndAt > now;
+      const sameDuration = currentState && (currentState.timerDurationMs || TIMER_30_MS) === durationMs;
+      const nextEndAt = (currentlyActive && sameDuration) ? 0 : now + durationMs;
       update(liveRef, {
-        timerEndAt: currentlyActive ? 0 : Date.now() + TIMER_DURATION_MS,
-        updatedAt: Date.now()
+        timerEndAt: nextEndAt,
+        timerDurationMs: nextEndAt ? durationMs : 0,
+        updatedAt: now
       }).catch(err => {
         showStatus("Firebase write error: " + err.message);
       });
-    });
+    }
+
+    timer30Btn.addEventListener("click", () => toggleTimer(TIMER_30_MS));
+    timer60Btn.addEventListener("click", () => toggleTimer(TIMER_60_MS));
 
     prevBtn.addEventListener("click", goPrevCard);
     drawBtn.addEventListener("click", drawNextCard);
@@ -3259,6 +3353,7 @@
         eliminatedChoices: [],
         showChoices: true,
         timerEndAt: 0,
+        timerDurationMs: 0,
         correctTs: null,
         responses: null,
         challengesUsed: null,
