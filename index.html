@@ -1753,6 +1753,8 @@
   <audio id="timer60Audio" src="./jeopardy-60.mp3" preload="auto"></audio>
   <!-- Custom player buzz-in audio (buzzer.mp3 in same GitHub folder as index.html) -->
   <audio id="buzzerAudio" src="./buzzer.mp3" preload="auto"></audio>
+  <!-- Custom wrong-answer sound (wrong.mp3 in same GitHub folder as index.html) -->
+  <audio id="wrongAudio" src="./wrong.mp3" preload="auto"></audio>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
@@ -1807,6 +1809,7 @@
     const timerAudio = document.getElementById("timerAudio");
     const timer60Audio = document.getElementById("timer60Audio");
     const buzzerAudio = document.getElementById("buzzerAudio");
+    const wrongAudio = document.getElementById("wrongAudio");
     let timerInterval = null;
     let lastTimerEndAt = 0;
     let activeTimerAudio = null;
@@ -1816,6 +1819,7 @@
     let lastBuzzerTs = null;
     let lastRevealed = false;
     let lastCorrectTs = null;
+    let lastWrongTs = null;
 
     function initAudio() {
       try {
@@ -1884,6 +1888,21 @@
     }
 
     function playWrongBonk() {
+      try {
+        if (wrongAudio) {
+          wrongAudio.currentTime = 0;
+          const p = wrongAudio.play();
+          if (p && typeof p.catch === "function") {
+            p.catch(() => playWrongSynthBonk());
+            return;
+          }
+          return;
+        }
+      } catch (e) {}
+      playWrongSynthBonk();
+    }
+
+    function playWrongSynthBonk() {
       try {
         initAudio();
         if (!audioCtx) return;
@@ -2547,6 +2566,7 @@
         timerPausedRemainingMs: 0,
         timerDurationMs: 0,
         correctTs: null,
+        wrongTs: null,
         responses: null,
         cardHistory,
         historyCursor,
@@ -2857,6 +2877,7 @@
                 selectedChoice: null,
                 eliminatedChoices: prevEliminated,
                 [`lockedOutPlayers/${pKey}`]: true,
+                wrongTs: nowTs,
                 timerPausedRemainingMs: 0,
                 updatedAt: nowTs
               };
@@ -3295,6 +3316,13 @@
         lastCorrectTs = 0;
       }
 
+      if (state && state.wrongTs && state.wrongTs !== lastWrongTs) {
+        if (lastWrongTs !== null) playWrongBonk();
+        lastWrongTs = state.wrongTs;
+      } else if (!state || !state.wrongTs) {
+        lastWrongTs = 0;
+      }
+
       if (state && state.revealed && !lastRevealed && !(state && state.correctTs)) {
         playRevealChime();
       }
@@ -3459,6 +3487,7 @@
         timerPausedRemainingMs: 0,
         timerDurationMs: 0,
         correctTs: null,
+        wrongTs: null,
         responses: null,
         challengesUsed: null,
         activeChallenge: null,
