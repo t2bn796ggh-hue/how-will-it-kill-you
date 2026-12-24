@@ -2382,6 +2382,11 @@
     buzzBtn.addEventListener("click", () => {
       const buzzerName = playerName || (isGameMaster ? "Game Master" : "");
       if (!buzzerName || !currentState || currentState.cardIndex < 0) return;
+      const lockedOut = (currentState && currentState.lockedOutPlayers) || {};
+      if (lockedOut[sanitizeKey(buzzerName)]) {
+        showStatus("You already missed on this card and cannot buzz in to steal.");
+        return;
+      }
       runTransaction(buzzerRef, (current) => {
         if (current && current.name) {
           return; // Already locked by someone else
@@ -2536,6 +2541,7 @@
         buzzer: null,
         selectedChoice: null,
         eliminatedChoices: [],
+        lockedOutPlayers: null,
         showChoices: true,
         timerEndAt: 0,
         timerPausedRemainingMs: 0,
@@ -2818,27 +2824,48 @@
               ans.startsWith(letter + " ") ||
               (optUpper && ans === optUpper);
 
-            const updates = {
-              selectedChoice: letter,
-              updatedAt: Date.now()
-            };
+            const nowTs = Date.now();
+            const pName = playerName;
+            const pKey = sanitizeKey(pName);
+            const prevEliminated = Array.isArray(currentState.eliminatedChoices) ? [...currentState.eliminatedChoices] : [];
+            const prevPausedMs = currentState && typeof currentState.timerPausedRemainingMs === "number"
+              ? currentState.timerPausedRemainingMs : 0;
 
             if (isCorrect) {
-              const nowTs = Date.now();
-              updates.correctTs = nowTs;
-              updates.revealed = true;
-              updates.timerEndAt = 0;
-              updates.timerPausedRemainingMs = 0;
-              updates.timerDurationMs = 0;
-              const pName = playerName;
-              const pKey = sanitizeKey(pName);
               runTransaction(ref(db, `liveState/scores/${pKey}`), (existing) => {
-                if (existing === null) return { name: pName, score: 1 };
-                return { name: existing.name || pName, score: (existing.score || 0) + 1 };
+                if (existing === null) return { name: pName, score: 2 };
+                return { name: existing.name || pName, score: (existing.score || 0) + 2 };
               });
+              update(liveRef, {
+                selectedChoice: letter,
+                correctTs: nowTs,
+                revealed: true,
+                timerEndAt: 0,
+                timerPausedRemainingMs: 0,
+                timerDurationMs: 0,
+                updatedAt: nowTs
+              });
+            } else {
+              playWrongBonk();
+              if (!prevEliminated.includes(letter)) prevEliminated.push(letter);
+              runTransaction(ref(db, `liveState/scores/${pKey}`), (existing) => {
+                if (existing === null) return { name: pName, score: -1 };
+                return { name: existing.name || pName, score: (existing.score || 0) - 1 };
+              });
+              const stealUpdates = {
+                buzzer: null,
+                selectedChoice: null,
+                eliminatedChoices: prevEliminated,
+                [`lockedOutPlayers/${pKey}`]: true,
+                timerPausedRemainingMs: 0,
+                updatedAt: nowTs
+              };
+              if (prevPausedMs > 0) {
+                stealUpdates.timerEndAt = nowTs + prevPausedMs;
+              }
+              update(liveRef, stealUpdates);
+              showStatus(`Incorrect! ${pName} -1 pt & locked out of stealing.`);
             }
-
-            update(liveRef, updates);
           });
         }
 
@@ -3236,9 +3263,14 @@
 
         // Buzz Button state (Players + Game Master)
         const myBuzzName = playerName;
+        const lockedOutMap = (state && state.lockedOutPlayers) || {};
+        const isLockedOut = !!(myBuzzName && lockedOutMap[sanitizeKey(myBuzzName)]);
         if (!myBuzzName) {
           buzzBtn.disabled = true;
           buzzBtn.title = "Enter your name above to buzz";
+        } else if (isLockedOut) {
+          buzzBtn.disabled = true;
+          buzzBtn.title = "Locked out from stealing on this card";
         } else if (buzzer && buzzer.name) {
           buzzBtn.disabled = true;
           buzzBtn.title = buzzer.name === myBuzzName ? "You Buzzed In!" : `Locked (${buzzer.name})`;
@@ -3314,6 +3346,7 @@
       }
       const pausedMs = currentState && typeof currentState.timerPausedRemainingMs === "number"
         ? currentState.timerPausedRemainingMs : 0;
+      const buzzedName = currentState && currentState.buzzer && currentState.buzzer.name;
       const updates = {
         buzzer: null,
         selectedChoice: null,
@@ -3321,6 +3354,9 @@
         timerPausedRemainingMs: 0,
         updatedAt: now
       };
+      if (buzzedName) {
+        updates[`lockedOutPlayers/${sanitizeKey(buzzedName)}`] = true;
+      }
       if (pausedMs > 0) {
         updates.timerEndAt = now + pausedMs;
       }
@@ -3417,6 +3453,7 @@
         buzzer: null,
         selectedChoice: null,
         eliminatedChoices: [],
+        lockedOutPlayers: null,
         showChoices: true,
         timerEndAt: 0,
         timerPausedRemainingMs: 0,
