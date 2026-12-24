@@ -1819,6 +1819,7 @@
     let lastRevealed = false;
     let lastCorrectTs = null;
     let lastWrongTs = null;
+    let lastSeenPeekId = null;
 
     function initAudio() {
       try {
@@ -2472,7 +2473,7 @@
     });
 
 
-    // Clicking the GM Peek box toggles blur on/off locally
+    // Clicking the GM Peek box toggles blur on/off and alerts players when peeking
     answerBoxEl.addEventListener("click", () => {
       if (!isGameMaster || !answerBoxEl.classList.contains("gm-peek")) return;
       gmPeekUnobscured = !gmPeekUnobscured;
@@ -2480,6 +2481,21 @@
       answerLabelEl.textContent = gmPeekUnobscured
         ? "GM Peek — Tap to Hide"
         : "GM Peek — Tap to Unobscure";
+
+      if (gmPeekUnobscured && currentState && currentState.cardIndex >= 0) {
+        const peekId = `${currentState.cardIndex}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        update(liveRef, {
+          lastPeek: {
+            id: peekId,
+            by: playerName || "Game Master",
+            cardIndex: currentState.cardIndex,
+            at: Date.now()
+          },
+          updatedAt: Date.now()
+        }).catch(err => {
+          showStatus("Firebase write error: " + err.message);
+        });
+      }
     });
 
     // CSV Parser (handles commas & quotes inside cells)
@@ -2556,6 +2572,7 @@
         cardIndex: cardIdx,
         deck: allCards[cardIdx].deck,
         revealed: false,
+        lastPeek: null,
         buzzer: null,
         selectedChoice: null,
         eliminatedChoices: [],
@@ -2770,7 +2787,7 @@
             localStorage.setItem("hwiky_player_name", playerName);
             showStatus(`Switched to playing as ${playerName}!`);
             update(liveRef, clearUpdates);
-            applyRoleUI(currentGMKey);
+            applyRoleUI(state && state.currentGM ? state.currentGM : null);
           } else if (myReq.status === "denied") {
             const deniedKey = pendingSwitchKey;
             const targetName = myReq.targetName || "that player";
@@ -3135,6 +3152,15 @@
         challengeBannerEl.classList.add("hidden");
       }
 
+      // Live GM Peek alert for players (gated by lastSeenPeekId so refreshes don't spam)
+      const lastPeek = state && state.lastPeek ? state.lastPeek : null;
+      if (lastPeek && lastPeek.id && lastPeek.id !== lastSeenPeekId) {
+        lastSeenPeekId = lastPeek.id;
+        if (!isGameMaster && state && state.cardIndex >= 0 && lastPeek.cardIndex === state.cardIndex) {
+          showStatus(`👀 ${lastPeek.by || "The Game Master"} peeked at the answer!`);
+        }
+      }
+
       // Sync 30s timer button & audio for everyone
       syncTimerUI(
         state && state.timerEndAt ? state.timerEndAt : 0,
@@ -3460,6 +3486,7 @@
         cardIndex: -1,
         deck: "",
         revealed: false,
+        lastPeek: null,
         buzzer: null,
         selectedChoice: null,
         eliminatedChoices: [],
