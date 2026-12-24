@@ -1548,7 +1548,7 @@
     const statusBarEl = document.getElementById("statusBar");
     let statusToastTimer = null;
     function showStatus(msg) {
-      showStatus(msg);
+      statusBarEl.textContent = msg;
       statusBarEl.classList.add("show");
       if (statusToastTimer) clearTimeout(statusToastTimer);
       statusToastTimer = setTimeout(() => {
