@@ -162,10 +162,27 @@
     }
 
     .status-bar {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1200;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(148, 163, 184, 0.45);
+      color: #f8fafc;
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 8px 16px;
+      border-radius: 999px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      max-width: 90vw;
       text-align: center;
-      font-size: 0.85rem;
-      color: var(--muted);
-      min-height: 1.2em;
+    }
+    .status-bar.show {
+      opacity: 1;
     }
 
     /* Join Box (Player) */
@@ -271,32 +288,47 @@
       cursor: not-allowed;
     }
 
-    /* Deck Selector */
+    /* Deck Selector (Dropdown + Reshuffle button) */
     .deck-bar {
       display: flex;
-      flex-wrap: wrap;
+      align-items: center;
       gap: 8px;
-      justify-content: center;
+      width: 100%;
     }
 
-    .deck-btn {
+    .deck-select {
+      flex: 1;
+      background: rgba(15, 23, 42, 0.92);
+      color: var(--text);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .deck-select:focus {
+      border-color: var(--accent);
+    }
+
+    .reshuffle-icon-btn {
       background: var(--card);
       color: var(--text);
       border: 1px solid var(--card-border);
-      padding: 8px 12px;
       border-radius: 10px;
-      font-size: 0.85rem;
-      font-weight: 600;
+      padding: 9px 12px;
+      font-size: 0.95rem;
+      font-weight: 700;
       cursor: pointer;
-      transition: all 0.15s ease;
+      line-height: 1;
+      transition: background 0.15s ease, border-color 0.15s ease;
     }
 
-    .deck-btn:hover { border-color: #64748b; }
-
-    .deck-btn.active {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
+    .reshuffle-icon-btn:hover {
+      background: #263244;
+      border-color: #64748b;
     }
 
     /* Card */
@@ -875,65 +907,65 @@
       line-height: 1.5;
     }
 
-    /* Challenge Button Row (at the very bottom of Player & GM screens) */
+    /* Compact Challenge Button Row (at the very bottom of Player & GM screens) */
     .challenge-bar {
       width: 100%;
       display: flex;
-      gap: 10px;
-      margin-top: 6px;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      margin-top: 2px;
+      flex-wrap: wrap;
     }
 
     .challenge-btn {
-      flex: 1;
       border: 1px solid rgba(168, 85, 247, 0.65);
       background: linear-gradient(135deg, #7e22ce, #581c87);
       color: #f3e8ff;
-      border-radius: 14px;
-      padding: 14px 16px;
-      font-size: 1rem;
+      border-radius: 999px;
+      padding: 8px 18px;
+      font-size: 0.84rem;
       font-weight: 800;
       letter-spacing: 0.04em;
       text-transform: uppercase;
       cursor: pointer;
-      box-shadow: 0 6px 18px rgba(126, 34, 206, 0.35);
+      box-shadow: 0 4px 12px rgba(126, 34, 206, 0.3);
       transition: transform 0.08s ease, opacity 0.15s ease, background 0.15s ease;
     }
 
-    .challenge-btn:active { transform: scale(0.98); }
+    .challenge-btn:active { transform: scale(0.97); }
 
     .challenge-btn:disabled {
-      background: #334155;
+      background: rgba(51, 65, 85, 0.85);
       border-color: #475569;
       color: #94a3b8;
       box-shadow: none;
       cursor: not-allowed;
-      opacity: 0.7;
+      opacity: 0.75;
     }
 
     .reset-challenges-btn {
-      flex: 0.6;
-      border: 1px solid rgba(148, 163, 184, 0.45);
-      background: #1e293b;
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      background: rgba(30, 41, 59, 0.9);
       color: #e2e8f0;
-      border-radius: 14px;
-      padding: 14px 12px;
-      font-size: 0.85rem;
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 0.8rem;
       font-weight: 700;
       cursor: pointer;
       transition: background 0.15s ease, transform 0.08s ease;
     }
 
     .reset-challenges-btn:hover { background: #334155; }
-    .reset-challenges-btn:active { transform: scale(0.98); }
+    .reset-challenges-btn:active { transform: scale(0.97); }
 
     .new-game-btn {
-      flex: 0.35;
       border: 1px solid rgba(239, 68, 68, 0.55);
-      background: rgba(127, 29, 29, 0.65);
+      background: rgba(127, 29, 29, 0.72);
       color: #fee2e2;
-      border-radius: 14px;
-      padding: 14px 12px;
-      font-size: 1.2rem;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 1.05rem;
       font-weight: 700;
       cursor: pointer;
       transition: background 0.15s ease, transform 0.08s ease;
@@ -974,14 +1006,12 @@
       height: 100%;
       display: grid;
       grid-template-columns: 1.35fr 1fr 0.85fr;
-      grid-template-rows: auto auto auto auto auto auto auto auto 1fr auto auto;
+      grid-template-rows: auto auto auto auto auto auto 1fr auto auto;
       grid-template-areas:
         "header header header"
-        "status status status"
         "buzzer buzzer buzzer"
-        "decks decks decks"
+        "decks fr scores"
         "controls fr scores"
-        "subcontrols fr scores"
         "card fr scores"
         "buzz fr scores"
         ". fr scores"
@@ -1077,10 +1107,14 @@
       margin-top: 0;
     }
 
-    body.desktop-mode #challengeBar .challenge-btn,
-    body.desktop-mode #challengeBar .reset-challenges-btn,
+    body.desktop-mode #challengeBar .challenge-btn {
+      padding: 7px 16px;
+    }
+    body.desktop-mode #challengeBar .reset-challenges-btn {
+      padding: 7px 14px;
+    }
     body.desktop-mode #challengeBar .new-game-btn {
-      padding: 10px 14px;
+      padding: 5px 12px;
     }
 
     body.desktop-mode #freeResponseBox {
@@ -1154,8 +1188,11 @@
       <button id="dismissChallengeBtn" class="clear-buzz-btn hidden">Dismiss</button>
     </div>
 
-    <!-- Game Master only: Deck Buttons -->
-    <div id="deckBar" class="deck-bar hidden"></div>
+    <!-- Game Master only: Deck Dropdown + Reshuffle -->
+    <div id="deckBar" class="deck-bar hidden">
+      <select id="deckSelect" class="deck-select" aria-label="Choose deck"></select>
+      <button id="resetDeckBtn" class="reshuffle-icon-btn" title="Reshuffle current deck" aria-label="Reshuffle current deck">↻</button>
+    </div>
 
     <!-- Game Master only: Controls -->
     <div id="gmControls" class="controls hidden">
@@ -1164,10 +1201,7 @@
       <button id="revealBtn" class="action-btn" disabled>Reveal Answer</button>
     </div>
 
-    <div id="gmSubControls" class="sub-controls hidden">
-      <span id="poolInfo"></span>
-      <button id="resetDeckBtn" class="link-btn">Reshuffle Current Deck</button>
-    </div>
+
 
     <!-- Shared Card Display -->
     <main class="card">
@@ -1512,6 +1546,15 @@
     const layoutToggleBtn = document.getElementById("layoutToggleBtn");
     const layoutToggleLabel = document.getElementById("layoutToggleLabel");
     const statusBarEl = document.getElementById("statusBar");
+    let statusToastTimer = null;
+    function showStatus(msg) {
+      showStatus(msg);
+      statusBarEl.classList.add("show");
+      if (statusToastTimer) clearTimeout(statusToastTimer);
+      statusToastTimer = setTimeout(() => {
+        statusBarEl.classList.remove("show");
+      }, 3000);
+    }
     const joinBoxEl = document.getElementById("joinBox");
     const playerNameInput = document.getElementById("playerNameInput");
     const joinBtn = document.getElementById("joinBtn");
@@ -1529,6 +1572,7 @@
     const gmResponsesListEl = document.getElementById("gmResponsesList");
     const clearResponsesBtn = document.getElementById("clearResponsesBtn");
     const deckBarEl = document.getElementById("deckBar");
+    const deckSelectEl = document.getElementById("deckSelect");
     const cardDeckEl = document.getElementById("cardDeck");
     const cardCounterEl = document.getElementById("cardCounter");
     const cardTitleEl = document.getElementById("cardTitle");
@@ -1625,7 +1669,6 @@
         layoutToggleBtn.classList.remove("hidden");
         deckBarEl.classList.remove("hidden");
         gmControlsEl.classList.remove("hidden");
-        gmSubControlsEl.classList.remove("hidden");
         buzzBtn.classList.remove("hidden");
         wrongBuzzBtn.classList.remove("hidden");
         clearBuzzBtn.classList.remove("hidden");
@@ -1650,7 +1693,6 @@
         layoutToggleBtn.classList.add("hidden");
         deckBarEl.classList.add("hidden");
         gmControlsEl.classList.add("hidden");
-        gmSubControlsEl.classList.add("hidden");
         buzzBtn.classList.remove("hidden");
         wrongBuzzBtn.classList.add("hidden");
         clearBuzzBtn.classList.add("hidden");
@@ -1841,7 +1883,7 @@
         updatedAt: Date.now()
       };
       update(liveRef, updates).catch(err => {
-        statusBarEl.textContent = "Firebase write error: " + err.message;
+        showStatus("Firebase write error: " + err.message);
       });
     });
 
@@ -1942,7 +1984,9 @@
       const total = selectedDeck === "All Decks"
         ? allCards.length
         : allCards.filter(c => c.deck === selectedDeck).length;
-      poolInfoEl.textContent = `${selectedDeck}: ${remaining} of ${total} left before reshuffle`;
+      if (cardDeckEl && currentState && currentState.cardIndex >= 0) {
+        cardCounterEl.textContent = `#${currentState.cardIndex + 1} · ${remaining}/${total} left`;
+      }
     }
 
     function updatePrevBtnState() {
@@ -1967,7 +2011,7 @@
         updatedAt: Date.now(),
         ...extraUpdates
       }).catch(err => {
-        statusBarEl.textContent = "Firebase write error: " + err.message;
+        showStatus("Firebase write error: " + err.message);
       });
     }
 
@@ -2001,22 +2045,25 @@
     }
 
     function renderDeckButtons() {
-      if (!isGameMaster) return;
-      deckBarEl.innerHTML = "";
+      if (!isGameMaster || !deckSelectEl) return;
+      deckSelectEl.innerHTML = "";
       ["All Decks", ...decks].forEach(deckName => {
-        const btn = document.createElement("button");
-        btn.className = "deck-btn" + (deckName === selectedDeck ? " active" : "");
-        btn.textContent = deckName;
-        btn.addEventListener("click", () => {
-          selectedDeck = deckName;
-          if (!deckPools[selectedDeck] || deckPools[selectedDeck].length === 0) {
-            refillPool(selectedDeck);
-          }
-          document.querySelectorAll(".deck-btn").forEach(b => b.classList.remove("active"));
-          btn.classList.add("active");
-          drawNextCard();
-        });
-        deckBarEl.appendChild(btn);
+        const opt = document.createElement("option");
+        opt.value = deckName;
+        opt.textContent = deckName;
+        if (deckName === selectedDeck) opt.selected = true;
+        deckSelectEl.appendChild(opt);
+      });
+    }
+
+    if (deckSelectEl) {
+      deckSelectEl.addEventListener("change", () => {
+        if (!isGameMaster) return;
+        selectedDeck = deckSelectEl.value;
+        if (!deckPools[selectedDeck] || deckPools[selectedDeck].length === 0) {
+          refillPool(selectedDeck);
+        }
+        drawNextCard();
       });
     }
 
@@ -2059,14 +2106,14 @@
             pendingSwitchKey = null;
             playerName = targetName;
             localStorage.setItem("hwiky_player_name", playerName);
-            statusBarEl.textContent = `Switched to playing as ${playerName}!`;
+            showStatus(`Switched to playing as ${playerName}!`);
             update(liveRef, clearUpdates);
             applyRoleUI(currentGMKey);
           } else if (myReq.status === "denied") {
             const deniedKey = pendingSwitchKey;
             const targetName = myReq.targetName || "that player";
             pendingSwitchKey = null;
-            statusBarEl.textContent = `${targetName} denied the switch request.`;
+            showStatus(`${targetName} denied the switch request.`);
             update(liveRef, { [`switchRequests/${deniedKey}`]: null, updatedAt: Date.now() });
           }
         }
@@ -2097,9 +2144,7 @@
       } else if (eliminated.length > 0) {
         choicesHintEl.textContent = "Buzz in to steal a remaining choice!";
       } else {
-        choicesHintEl.textContent = isGameMaster
-          ? "Multiple Choice (visible to all players)"
-          : "Multiple Choice — Buzz in to answer!";
+        choicesHintEl.textContent = "";
       }
 
       choicesListEl.innerHTML = "";
@@ -2263,7 +2308,7 @@
 
           // Otherwise, ask the currently logged-in owner for permission via Firebase
           pendingSwitchKey = key;
-          statusBarEl.textContent = `Waiting for ${data.name} to approve switching to their name...`;
+          showStatus(`Waiting for ${data.name} to approve switching to their name...`);
           update(liveRef, {
             [`switchRequests/${key}`]: {
               targetName: data.name,
@@ -2338,7 +2383,7 @@
       }
       updatePrevBtnState();
       updatePoolInfo();
-      if (isGameMaster && deckBarEl.children.length === 0 && allCards.length > 0) {
+      if (isGameMaster && deckSelectEl && deckSelectEl.options.length === 0 && allCards.length > 0) {
         renderDeckButtons();
       }
 
@@ -2380,14 +2425,14 @@
             pendingSwitchKey = null;
             playerName = targetName;
             localStorage.setItem("hwiky_player_name", playerName);
-            statusBarEl.textContent = `Switched to playing as ${playerName}!`;
+            showStatus(`Switched to playing as ${playerName}!`);
             update(liveRef, clearUpdates);
             applyRoleUI(currentGMKey);
           } else if (myReq.status === "denied") {
             const deniedKey = pendingSwitchKey;
             const targetName = myReq.targetName || "that player";
             pendingSwitchKey = null;
-            statusBarEl.textContent = `${targetName} denied the switch request.`;
+            showStatus(`${targetName} denied the switch request.`);
             update(liveRef, { [`switchRequests/${deniedKey}`]: null, updatedAt: Date.now() });
           }
         }
@@ -2559,7 +2604,7 @@
         timerEndAt: currentlyActive ? 0 : Date.now() + TIMER_DURATION_MS,
         updatedAt: Date.now()
       }).catch(err => {
-        statusBarEl.textContent = "Firebase write error: " + err.message;
+        showStatus("Firebase write error: " + err.message);
       });
     });
 
@@ -2572,7 +2617,7 @@
         revealed: !currentState.revealed,
         updatedAt: Date.now()
       }).catch(err => {
-        statusBarEl.textContent = "Firebase write error: " + err.message;
+        showStatus("Firebase write error: " + err.message);
       });
     });
 
@@ -2675,9 +2720,9 @@
       freeResponseInput.value = "";
       freeResponseStatusEl.textContent = "";
       update(liveRef, updates).then(() => {
-        statusBarEl.textContent = `New game started! Scores reset and "${poolName}" reshuffled.`;
+        showStatus(`New game started! Scores reset and "${poolName}" reshuffled.`);
       }).catch(err => {
-        statusBarEl.textContent = "Firebase write error: " + err.message;
+        showStatus("Firebase write error: " + err.message);
       });
     });
 
@@ -2686,7 +2731,7 @@
       refillPool(selectedDeck);
       updatePoolInfo();
       update(liveRef, { [`deckPools/${sanitizeKey(selectedDeck)}`]: deckPools[selectedDeck], updatedAt: Date.now() });
-      statusBarEl.textContent = `Reshuffled "${selectedDeck}"!`;
+      showStatus(`Reshuffled "${selectedDeck}"!`);
     });
 
     // Load Sheet Data & Start Live Listener
@@ -2715,7 +2760,7 @@
         selectedDeck = "All Decks";
         refillPool(selectedDeck);
 
-        statusBarEl.textContent = `Loaded ${allCards.length} cards across ${decks.length} decks`;
+        showStatus(`Loaded ${allCards.length} cards across ${decks.length} decks`);
         renderDeckButtons();
         updatePoolInfo();
         if (isGameMaster) drawBtn.disabled = false;
@@ -2730,10 +2775,10 @@
             renderState(null);
           }
         }, (error) => {
-          statusBarEl.textContent = "Firebase sync error: " + error.message;
+          showStatus("Firebase sync error: " + error.message);
         });
       } catch (err) {
-        statusBarEl.textContent = "Error loading cards: " + err.message;
+        showStatus("Error loading cards: " + err.message);
       }
     }
 
@@ -2741,3 +2786,4 @@
   </script>
 </body>
 </html>
+
