@@ -457,6 +457,122 @@
       word-break: break-word;
     }
 
+    /* Top-bar Rules button (visible to both GM & Players) */
+    .rules-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: linear-gradient(180deg, rgba(15, 32, 56, 0.92), rgba(10, 21, 38, 0.96));
+      color: #fde6b1;
+      border: 1.5px solid #c99b49;
+      border-radius: 999px;
+      padding: 5px 14px;
+      height: 32px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+      transition: transform 0.1s ease, background 0.15s ease, color 0.15s ease;
+    }
+
+    .rules-btn:hover {
+      background: linear-gradient(180deg, rgba(24, 48, 82, 0.95), rgba(15, 32, 56, 0.98));
+      color: #fff;
+    }
+
+    .rules-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Fantasy Gold + Deep Navy Rules Modal */
+    .rules-modal {
+      position: relative;
+      width: 100%;
+      max-width: 460px;
+      background: linear-gradient(160deg, rgba(15, 32, 56, 0.97), rgba(10, 21, 38, 0.99));
+      border: 2px solid #c99b49;
+      border-radius: 16px;
+      padding: 28px 20px 20px;
+      box-shadow:
+        inset 0 0 0 3px rgba(15, 32, 56, 0.9),
+        inset 0 0 0 4px rgba(212, 175, 55, 0.45),
+        0 20px 48px rgba(0, 0, 0, 0.7);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .rules-modal-header {
+      position: absolute;
+      top: -17px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: linear-gradient(180deg, #1b3152 0%, #0d1b30 100%);
+      border: 2px solid #c99b49;
+      border-radius: 999px;
+      padding: 4px 20px;
+      font-size: 0.95rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: #fde6b1;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+    }
+
+    .rules-modal-close {
+      position: absolute;
+      top: -12px;
+      right: -12px;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #0f2038;
+      border: 2px solid #c99b49;
+      color: #fde6b1;
+      font-size: 1.1rem;
+      font-weight: 800;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+    }
+
+    .rules-modal-body {
+      max-height: 62vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding-right: 4px;
+    }
+
+    .rules-section-title {
+      font-size: 0.85rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #e5c16c;
+      border-bottom: 1px solid rgba(201, 155, 73, 0.28);
+      padding-bottom: 4px;
+      margin-bottom: 6px;
+    }
+
+    .rules-list {
+      list-style: disc;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      color: #e2e8f0;
+      font-size: 0.92rem;
+      line-height: 1.4;
+    }
+
     .reshuffle-icon-btn {
       background: rgba(30, 41, 59, 0.75);
       color: #93c5fd;
@@ -1409,10 +1525,7 @@
       <h1>How Will It Kill You?</h1>
       <div id="modePill" class="mode-pill">Loading...</div>
       <div class="top-bar">
-        <button id="layoutToggleBtn" class="layout-toggle-btn is-phone hidden" title="Switch Phone / Desktop layout">
-          <span class="layout-rect" aria-hidden="true"></span>
-          <span id="layoutToggleLabel">Desktop</span>
-        </button>
+        <button id="rulesBtn" class="rules-btn" title="View game rules" aria-label="View game rules">📜 Rules</button>
         <button id="crownGMBtn" class="crown-gm-btn hidden" title="Pick a new Game Master" aria-label="Pick a new Game Master">👑</button>
         <button id="becomeGMBtn" class="become-gm-btn hidden">👑 Become GM</button>
         <button id="timerBtn" class="timer-btn">⏱ 30s Timer</button>
@@ -1518,6 +1631,10 @@
       <button id="resetChallengesBtn" class="reset-challenges-btn hidden">Reset Challenges</button>
       <button id="resetDeckBtn" class="reshuffle-icon-btn hidden" title="Reshuffle current deck" aria-label="Reshuffle current deck">↻</button>
       <button id="newGameBtn" class="new-game-btn hidden" title="New Game (reset scores, challenges, buzzer, responses & reshuffle deck)" aria-label="New Game">☠️</button>
+      <button id="layoutToggleBtn" class="layout-toggle-btn is-phone hidden" title="Switch Phone / Desktop layout">
+        <span class="layout-rect" aria-hidden="true"></span>
+        <span id="layoutToggleLabel">Desktop</span>
+      </button>
     </div>
 
     <div id="playerBadge" class="player-badge hidden" style="margin-top: 2px;">
@@ -1562,6 +1679,17 @@
     </div>
   </div>
 
+  <!-- Game Rules Modal (loaded dynamically from the Rules tab in Google Sheets) -->
+  <div id="rulesBackdrop" class="gm-picker-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+    <div class="rules-modal">
+      <span id="rulesTitle" class="rules-modal-header">GAME RULES</span>
+      <button id="rulesCloseBtn" class="rules-modal-close" aria-label="Close">×</button>
+      <div id="rulesBody" class="rules-modal-body">
+        <div class="score-empty">Loading rules...</div>
+      </div>
+    </div>
+  </div>
+
   <!-- Custom timer audio (jeopardy.mp3 in same GitHub folder as index.html) -->
   <audio id="timerAudio" src="./jeopardy.mp3" preload="auto"></audio>
   <!-- Custom player buzz-in audio (buzzer.mp3 in same GitHub folder as index.html) -->
@@ -1602,6 +1730,8 @@
     // Your Google Sheet published CSV endpoint (export?format=csv preserves both text and numeric answers regardless of sort order)
     const SHEET_ID = "1UaUWV1o5ZEoXI_vzAuJePzTCqWggWsd1-gDdb6VbRaA";
     const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=0`;
+    // Dynamically loads the "Rules" tab by sheet name (no gid lookup required)
+    const RULES_CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=Rules`;
 
     // Dynamic Game Master role (stored in Firebase under liveState/currentGM)
     // Optional ?mode=gm still works to auto-claim GM on load if no one holds it yet.
@@ -1815,6 +1945,10 @@
     const modePillEl = document.getElementById("modePill");
     const layoutToggleBtn = document.getElementById("layoutToggleBtn");
     const layoutToggleLabel = document.getElementById("layoutToggleLabel");
+    const rulesBtn = document.getElementById("rulesBtn");
+    const rulesBackdrop = document.getElementById("rulesBackdrop");
+    const rulesCloseBtn = document.getElementById("rulesCloseBtn");
+    const rulesBody = document.getElementById("rulesBody");
     const statusBarEl = document.getElementById("statusBar");
     let statusToastTimer = null;
     function showStatus(msg) {
@@ -3156,6 +3290,67 @@
       update(liveRef, { [`deckPools/${sanitizeKey(selectedDeck)}`]: deckPools[selectedDeck], updatedAt: Date.now() });
       showStatus(`Reshuffled "${selectedDeck}"!`);
     });
+
+    // Dynamic Rules Modal loader (fetches the "Rules" tab live from Google Sheets)
+    async function loadRulesFromSheet() {
+      if (!rulesBody) return;
+      rulesBody.innerHTML = `<div class="score-empty">Loading rules...</div>`;
+      try {
+        const res = await fetch(`${RULES_CSV_URL}&t=${Date.now()}`);
+        if (!res.ok) throw new Error("Could not load Rules tab");
+        const csvText = await res.text();
+        const rows = parseCSV(csvText).slice(1).filter(r => (r[0] || "").trim() || (r[1] || "").trim());
+
+        const grouped = new Map();
+        rows.forEach(r => {
+          const sec = (r[0] || "General").trim();
+          const rule = (r[1] || "").trim();
+          if (!rule) return;
+          if (!grouped.has(sec)) grouped.set(sec, []);
+          grouped.get(sec).push(rule);
+        });
+
+        rulesBody.innerHTML = "";
+        if (grouped.size === 0) {
+          rulesBody.innerHTML = `<div class="score-empty">No rules found in the Rules tab yet.</div>`;
+          return;
+        }
+
+        grouped.forEach((items, sectionName) => {
+          const wrap = document.createElement("div");
+          const h = document.createElement("div");
+          h.className = "rules-section-title";
+          h.textContent = sectionName;
+          const ul = document.createElement("ul");
+          ul.className = "rules-list";
+          items.forEach(text => {
+            const li = document.createElement("li");
+            li.textContent = text;
+            ul.appendChild(li);
+          });
+          wrap.appendChild(h);
+          wrap.appendChild(ul);
+          rulesBody.appendChild(wrap);
+        });
+      } catch (err) {
+        rulesBody.innerHTML = `<div class="score-empty">Could not load rules right now.</div>`;
+      }
+    }
+
+    if (rulesBtn) {
+      rulesBtn.addEventListener("click", () => {
+        rulesBackdrop.classList.remove("hidden");
+        loadRulesFromSheet();
+      });
+    }
+    if (rulesCloseBtn) {
+      rulesCloseBtn.addEventListener("click", () => rulesBackdrop.classList.add("hidden"));
+    }
+    if (rulesBackdrop) {
+      rulesBackdrop.addEventListener("click", (e) => {
+        if (e.target === rulesBackdrop) rulesBackdrop.classList.add("hidden");
+      });
+    }
 
     // Load Sheet Data & Start Live Listener
     async function init() {
