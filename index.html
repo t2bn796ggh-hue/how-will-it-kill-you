@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -667,23 +666,6 @@
       border-color: rgba(245, 158, 11, 0.5);
       color: #fde68a;
     }
-
-    .fr-medal-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 3px;
-      margin-left: 6px;
-      font-size: 0.76rem;
-      font-weight: 800;
-      padding: 2px 7px;
-      border-radius: 999px;
-      background: rgba(15, 23, 42, 0.75);
-      border: 1px solid rgba(148, 163, 184, 0.35);
-      color: #f8fafc;
-    }
-    .fr-medal-badge.bronze { border-color: rgba(217, 119, 6, 0.65); color: #fed7aa; }
-    .fr-medal-badge.silver { border-color: rgba(203, 213, 225, 0.75); color: #f1f5f9; }
-    .fr-medal-badge.gold { border-color: rgba(250, 204, 21, 0.8); color: #fef08a; }
 
     /* Scoreboard */
     .scoreboard {
@@ -2289,20 +2271,12 @@
         const meta = document.createElement("div");
         meta.className = "fr-item-meta";
 
-        const authorWrap = document.createElement("span");
-        authorWrap.textContent = data.isGM && isGameMaster
+        const author = document.createElement("span");
+        author.textContent = data.isGM && isGameMaster
           ? `${data.name || "Game Master"} (You)`
           : (data.name || "Player");
 
-        if (data.medal) {
-          const badge = document.createElement("span");
-          const tierClass = data.medal === "🥇" ? "gold" : (data.medal === "🥈" ? "silver" : "bronze");
-          badge.className = `fr-medal-badge ${tierClass}`;
-          badge.textContent = `${data.medal} +${data.medalPoints || 0}`;
-          authorWrap.appendChild(badge);
-        }
-
-        meta.appendChild(authorWrap);
+        meta.appendChild(author);
 
         if (isGameMaster) {
           const actions = document.createElement("div");
@@ -2313,39 +2287,7 @@
           revBtn.textContent = isRev ? "Hide" : "Reveal";
           revBtn.title = isRev ? "Hide from players" : "Reveal this response to players";
           revBtn.addEventListener("click", () => {
-            if (isRev) {
-              // Just hide it; do not remove or re-award points
-              update(ref(db, `liveState/responses/${key}`), { revealed: false });
-              return;
-            }
-
-            const respUpdates = { revealed: true };
-            // Only award medal & points on individual reveal if not already awarded
-            if (!data.medal) {
-              const allResps = (currentState && currentState.responses) || {};
-              const awardedCount = Object.values(allResps).filter(r => r && r.medal).length;
-              const tiers = [
-                { medal: "🥉", points: 1, label: "Bronze" },
-                { medal: "🥈", points: 2, label: "Silver" },
-                { medal: "🥇", points: 3, label: "Gold" }
-              ];
-
-              if (awardedCount < tiers.length) {
-                const tier = tiers[awardedCount];
-                respUpdates.medal = tier.medal;
-                respUpdates.medalPoints = tier.points;
-                respUpdates.revealOrder = awardedCount + 1;
-
-                const pName = data.name || key;
-                runTransaction(ref(db, `liveState/scores/${key}`), (existing) => {
-                  if (existing === null) return { name: pName, score: tier.points };
-                  return { name: existing.name || pName, score: (existing.score || 0) + tier.points };
-                });
-                showStatus(`${tier.medal} ${pName} earned ${tier.label} (+${tier.points} pt${tier.points > 1 ? "s" : ""})!`);
-              }
-            }
-
-            update(ref(db, `liveState/responses/${key}`), respUpdates);
+            update(ref(db, `liveState/responses/${key}`), { revealed: !isRev });
           });
 
           const rmBtn = document.createElement("button");
