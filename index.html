@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1800,6 +1799,29 @@
       flex-direction: column;
       gap: 4px;
     }
+
+    .card-reference-box {
+      margin-top: 6px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(148, 163, 184, 0.2);
+      display: flex;
+      justify-content: flex-end;
+    }
+    .card-reference-link {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #93c5fd;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      opacity: 0.9;
+    }
+    .card-reference-link:hover {
+      color: #bfdbfe;
+      text-decoration: underline;
+      opacity: 1;
+    }
   </style>
 </head>
 <body>
@@ -1914,6 +1936,11 @@
           <span id="choicesHint" class="choices-hint">Multiple Choice</span>
           <div id="choicesList"></div>
         </div>
+
+        <!-- Optional Corroborating Reference Link (Column J — shown to GM, and to players after reveal) -->
+        <div id="cardReferenceBox" class="card-reference-box hidden">
+          <a id="cardReferenceLink" class="card-reference-link" href="#" target="_blank" rel="noopener noreferrer">🔗 Source / Reference</a>
+        </div>
       </div>
 
     </main>
@@ -1928,6 +1955,10 @@
           <button id="voteResponsesBtn" class="vote-trigger-btn hidden">🗳️ Vote</button>
           <button id="clearResponsesBtn" class="link-btn hidden">Clear Responses</button>
         </div>
+      </div>
+      <div id="playerVoteBanner" class="hidden" style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:rgba(168,85,247,0.18);border:1px solid rgba(216,180,254,0.55);border-radius:10px;padding:8px 12px;font-size:0.84rem;color:#f3e8ff;">
+        <span id="playerVoteBannerText">🗳️ Voting is open!</span>
+        <button id="openPlayerVoteBtn" type="button" class="vote-trigger-btn">Vote Now</button>
       </div>
       <div class="fr-row">
         <input id="freeResponseInput" class="fr-input" type="text" maxlength="200" placeholder="Type your response..." />
@@ -2471,6 +2502,9 @@
     const awardVoteBtn = document.getElementById("awardVoteBtn");
     let draftVotePicks = { 1: null, 2: null, 3: null };
     let lastAutoOpenedVoteCard = null;
+    const playerVoteBanner = document.getElementById("playerVoteBanner");
+    const playerVoteBannerText = document.getElementById("playerVoteBannerText");
+    const openPlayerVoteBtn = document.getElementById("openPlayerVoteBtn");
     const deckBarEl = document.getElementById("deckBar");
     const deckPillsEl = document.getElementById("deckPills");
     const deckPickerBackdrop = document.getElementById("deckPickerBackdrop");
@@ -2484,6 +2518,8 @@
     const choicesBoxEl = document.getElementById("choicesBox");
     const choicesHintEl = document.getElementById("choicesHint");
     const choicesListEl = document.getElementById("choicesList");
+    const cardReferenceBoxEl = document.getElementById("cardReferenceBox");
+    const cardReferenceLinkEl = document.getElementById("cardReferenceLink");
     const answerBoxEl = document.getElementById("answerBox");
     const gmAnswerAnchorEl = document.getElementById("gmAnswerAnchor");
     const cardBodyScrollEl = document.querySelector(".card-body-scroll");
@@ -3003,6 +3039,7 @@
         wrongTs: null,
         responses: null,
         votePhase: null,
+        updatedAt: Date.now(),
         cardHistory,
         historyCursor,
         updatedAt: Date.now(),
@@ -3225,6 +3262,7 @@
       // Always show multiple-choice options when the card has them (including before buzz-in)
       if (options.length === 0) {
         choicesBoxEl.classList.add("hidden");
+        if (cardReferenceBoxEl) cardReferenceBoxEl.classList.add("hidden");
         choicesListEl.innerHTML = "";
         return;
       }
@@ -3600,9 +3638,23 @@
       // Render Game Master's live list of all submitted free responses
       renderResponses(responses);
 
-      // Sync Vote modal for everyone when GM opens voting
+      // Sync Vote modal & banner for everyone (GM and all players)
       const votePhase = state && state.votePhase ? state.votePhase : null;
-      const voteToken = votePhase && votePhase.open ? `${state.cardIndex}_${votePhase.openedAt || 0}` : null;
+      const hasVoteEntries = Object.keys(responses || {}).length > 0;
+      if (playerVoteBanner && playerVoteBannerText && openPlayerVoteBtn) {
+        if (votePhase && votePhase.open && hasVoteEntries) {
+          playerVoteBannerText.textContent = "🗳️ Free Response voting is open!";
+          openPlayerVoteBtn.textContent = "Vote Now";
+          playerVoteBanner.classList.remove("hidden");
+        } else if (votePhase && votePhase.awarded && hasVoteEntries) {
+          playerVoteBannerText.textContent = "🏆 Voting complete — medals awarded!";
+          openPlayerVoteBtn.textContent = "View Results";
+          playerVoteBanner.classList.remove("hidden");
+        } else {
+          playerVoteBanner.classList.add("hidden");
+        }
+      }
+      const voteToken = votePhase && votePhase.open ? `${votePhase.cardIndex ?? state.cardIndex}_${votePhase.openedAt || 0}` : null;
       if (voteToken && voteToken !== lastAutoOpenedVoteCard) {
         lastAutoOpenedVoteCard = voteToken;
         draftVotePicks = { 1: null, 2: null, 3: null };
@@ -3693,6 +3745,25 @@
           if (isGameMaster) {
             revealBtn.textContent = "Reveal Answer";
             revealBtn.disabled = !card.answer;
+          }
+        }
+
+        // Reference / Source link (Column J) — hidden from players until answer is revealed so URLs don't spoil answers
+        if (cardReferenceBoxEl && cardReferenceLinkEl) {
+          const refUrl = (card.reference || "").trim();
+          const canShowRef = refUrl && /^https?:\/\//i.test(refUrl) && (state.revealed || isGameMaster);
+          if (canShowRef) {
+            cardReferenceLinkEl.href = refUrl;
+            try {
+              const host = new URL(refUrl).hostname.replace(/^www\./, "");
+              cardReferenceLinkEl.textContent = `🔗 Source (${host})`;
+            } catch (e) {
+              cardReferenceLinkEl.textContent = "🔗 Source / Reference";
+            }
+            cardReferenceBoxEl.classList.remove("hidden");
+          } else {
+            cardReferenceLinkEl.href = "#";
+            cardReferenceBoxEl.classList.add("hidden");
           }
         }
 
@@ -4046,6 +4117,7 @@
       lastCorrectTs = null;
       lastWrongTs = null;
       lastSeenPeekId = null;
+      lastAutoOpenedVoteCard = null;
       unsubscribeLive = onValue(liveRef, (snapshot) => {
         const val = snapshot.val();
         if (val) {
@@ -4317,11 +4389,17 @@
       if (!isGameMaster || !liveRef) return;
       draftVotePicks = { 1: null, 2: null, 3: null };
       const responses = (currentState && currentState.responses) || {};
+      const openedAt = Date.now();
+      const existingBallots = (currentState && currentState.votePhase && currentState.votePhase.ballots) || null;
       const updates = {
-        "votePhase/open": true,
-        "votePhase/openedAt": Date.now(),
-        "votePhase/cardIndex": currentState ? currentState.cardIndex : -1,
-        updatedAt: Date.now()
+        votePhase: {
+          open: true,
+          awarded: false,
+          openedAt,
+          cardIndex: currentState ? currentState.cardIndex : -1,
+          ballots: existingBallots
+        },
+        updatedAt: openedAt
       };
       // Auto-reveal all free responses when opening the vote
       Object.keys(responses).forEach(k => {
@@ -4385,6 +4463,12 @@
       });
     });
 
+    if (openPlayerVoteBtn) {
+      openPlayerVoteBtn.addEventListener("click", () => {
+        voteBackdrop.classList.remove("hidden");
+        renderVoteModal(currentState);
+      });
+    }
     voteCloseBtn.addEventListener("click", () => voteBackdrop.classList.add("hidden"));
     voteBackdrop.addEventListener("click", (e) => {
       if (e.target === voteBackdrop) voteBackdrop.classList.add("hidden");
@@ -4409,7 +4493,8 @@
             imageUrl: (r[4] || "").trim(),
             options: [r[5], r[6], r[7], r[8]]
               .map(v => (v || "").trim())
-              .filter(Boolean)
+              .filter(Boolean),
+            reference: (r[9] || "").trim()
           }));
 
         decks = [...new Set(allCards.map(c => c.deck))];
