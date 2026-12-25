@@ -1742,6 +1742,7 @@
       </div>
     </div>
 
+    <div id="lobbyErrorMsg" class="hidden" style="background:rgba(239,68,68,0.18);border:1px solid rgba(239,68,68,0.55);color:#fca5a5;border-radius:10px;padding:10px 12px;font-size:0.84rem;text-align:left;line-height:1.4;"></div>
     <button id="startGameBtn" class="start-game-btn" disabled>🎲 Start Game (Random GM)</button>
 
     <div id="lobbyActiveGameWrap" class="hidden" style="display:flex;flex-direction:column;gap:8px;align-items:center;">
@@ -2309,6 +2310,18 @@
     const lobbyRosterList = document.getElementById("lobbyRosterList");
     const lobbyCountEl = document.getElementById("lobbyCount");
     const startGameBtn = document.getElementById("startGameBtn");
+    const lobbyErrorMsg = document.getElementById("lobbyErrorMsg");
+
+    function setLobbyError(msg) {
+      if (!lobbyErrorMsg) return;
+      if (msg) {
+        lobbyErrorMsg.textContent = msg;
+        lobbyErrorMsg.classList.remove("hidden");
+      } else {
+        lobbyErrorMsg.textContent = "";
+        lobbyErrorMsg.classList.add("hidden");
+      }
+    }
     const lobbyActiveGameWrap = document.getElementById("lobbyActiveGameWrap");
     const joinActiveGameBtn = document.getElementById("joinActiveGameBtn");
     const gameCodeBadgeEl = document.getElementById("gameCodeBadge");
@@ -3933,6 +3946,7 @@
       playerName = cleaned;
       localStorage.setItem("hwiky_player_name", playerName);
       const key = sanitizeKey(playerName);
+      setLobbyError("");
       set(ref(db, `lobby/players/${key}`), {
         name: playerName,
         sessionId,
@@ -3940,6 +3954,8 @@
       }).then(() => {
         showStatus(`Joined lobby as ${playerName}`);
       }).catch(err => {
+        const msg = `Lobby write failed (${err.code || "error"}): ${err.message}. Check that Firebase Realtime Database rules allow read/write on /lobby and /games.`;
+        setLobbyError(msg);
         showStatus("Lobby error: " + err.message);
       });
     }
@@ -4062,8 +4078,13 @@
 
         // Always watch the Lobby so players see each other & auto-follow Start Game
         onValue(lobbyPlayersRef, (snap) => {
+          setLobbyError("");
           latestLobbyPlayers = snap.val() || {};
           renderLobbyRoster();
+        }, (err) => {
+          const msg = `Lobby read failed (${err.code || "error"}): ${err.message}. Check Firebase Realtime Database rules for /lobby.`;
+          setLobbyError(msg);
+          showStatus("Lobby sync error: " + err.message);
         });
 
         onValue(lobbyActiveCodeRef, (snap) => {
