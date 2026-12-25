@@ -2210,6 +2210,10 @@
         <input id="clueAnswerInput" class="join-input" type="text" maxlength="300" placeholder="Correct answer..." />
       </div>
       <div class="add-clue-field">
+        <label class="add-clue-label" for="clueImageInput">Image URL (optional)</label>
+        <input id="clueImageInput" class="join-input" type="url" maxlength="500" placeholder="https://example.com/image.jpg" />
+      </div>
+      <div class="add-clue-field">
         <label class="add-clue-label" for="clueRefInput">Reference URL (optional)</label>
         <input id="clueRefInput" class="join-input" type="url" maxlength="300" placeholder="https://en.wikipedia.org/wiki/..." />
       </div>
@@ -4695,6 +4699,7 @@
     const clueTitleInput = document.getElementById("clueTitleInput");
     const cluePromptInput = document.getElementById("cluePromptInput");
     const clueAnswerInput = document.getElementById("clueAnswerInput");
+    const clueImageInput = document.getElementById("clueImageInput");
     const clueRefInput = document.getElementById("clueRefInput");
     const addClueStatus = document.getElementById("addClueStatus");
     const submitClueBtn = document.getElementById("submitClueBtn");
@@ -4756,6 +4761,7 @@
         const title = (clueTitleInput.value || "").trim();
         const prompt = (cluePromptInput.value || "").trim();
         const answer = (clueAnswerInput.value || "").trim();
+        const imageUrl = (clueImageInput.value || "").trim();
         const reference = (clueRefInput.value || "").trim();
 
         if (!title || !prompt || !answer) {
@@ -4772,6 +4778,7 @@
           title,
           prompt,
           answer,
+          imageUrl,
           reference
         };
 
@@ -4796,6 +4803,7 @@
           clueTitleInput.value = "";
           cluePromptInput.value = "";
           clueAnswerInput.value = "";
+          clueImageInput.value = "";
           clueRefInput.value = "";
           addClueStatus.style.color = "#34d399";
           const used = getClueHistory().length;
