@@ -1822,6 +1822,33 @@
       text-decoration: underline;
       opacity: 1;
     }
+    .card-reference-box {
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .ref-reveal-btn {
+      background: rgba(59, 130, 246, 0.18);
+      color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.5);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .ref-reveal-btn:hover {
+      background: rgba(59, 130, 246, 0.32);
+      color: #fff;
+    }
+    .ref-reveal-btn.is-revealed {
+      background: rgba(16, 185, 129, 0.22);
+      border-color: rgba(16, 185, 129, 0.55);
+      color: #6ee7b7;
+    }
   </style>
 </head>
 <body>
@@ -1937,9 +1964,10 @@
           <div id="choicesList"></div>
         </div>
 
-        <!-- Optional Corroborating Reference Link (Column J — shown to GM, and to players after reveal) -->
+        <!-- Optional Corroborating Reference Link (Column J — shown to GM, and to players when GM clicks Reveal) -->
         <div id="cardReferenceBox" class="card-reference-box hidden">
           <a id="cardReferenceLink" class="card-reference-link" href="#" target="_blank" rel="noopener noreferrer">🔗 Source / Reference</a>
+          <button id="revealRefBtn" type="button" class="ref-reveal-btn hidden">Reveal</button>
         </div>
       </div>
 
@@ -2520,6 +2548,7 @@
     const choicesListEl = document.getElementById("choicesList");
     const cardReferenceBoxEl = document.getElementById("cardReferenceBox");
     const cardReferenceLinkEl = document.getElementById("cardReferenceLink");
+    const revealRefBtn = document.getElementById("revealRefBtn");
     const answerBoxEl = document.getElementById("answerBox");
     const gmAnswerAnchorEl = document.getElementById("gmAnswerAnchor");
     const cardBodyScrollEl = document.querySelector(".card-body-scroll");
@@ -3026,6 +3055,7 @@
         cardIndex: cardIdx,
         deck: allCards[cardIdx].deck,
         revealed: false,
+        referenceRevealed: false,
         lastPeek: null,
         buzzer: null,
         selectedChoice: null,
@@ -3748,11 +3778,12 @@
           }
         }
 
-        // Reference / Source link (Column J) — hidden from players until answer is revealed so URLs don't spoil answers
+        // Reference / Source link (Column J) — GM always sees it with a Reveal button; players see it once GM clicks Reveal
         if (cardReferenceBoxEl && cardReferenceLinkEl) {
           const refUrl = (card.reference || "").trim();
-          const canShowRef = refUrl && /^https?:\/\//i.test(refUrl) && (state.revealed || isGameMaster);
-          if (canShowRef) {
+          const hasValidRef = refUrl && /^https?:\/\//i.test(refUrl);
+          const isRefRevealed = !!(state && state.referenceRevealed);
+          if (hasValidRef && (isGameMaster || isRefRevealed)) {
             cardReferenceLinkEl.href = refUrl;
             try {
               const host = new URL(refUrl).hostname.replace(/^www\./, "");
@@ -3760,9 +3791,20 @@
             } catch (e) {
               cardReferenceLinkEl.textContent = "🔗 Source / Reference";
             }
+            if (revealRefBtn) {
+              if (isGameMaster) {
+                revealRefBtn.classList.remove("hidden");
+                revealRefBtn.classList.toggle("is-revealed", isRefRevealed);
+                revealRefBtn.textContent = isRefRevealed ? "Hide" : "Reveal";
+                revealRefBtn.title = isRefRevealed ? "Hide source link from players" : "Reveal source link to players";
+              } else {
+                revealRefBtn.classList.add("hidden");
+              }
+            }
             cardReferenceBoxEl.classList.remove("hidden");
           } else {
             cardReferenceLinkEl.href = "#";
+            if (revealRefBtn) revealRefBtn.classList.add("hidden");
             cardReferenceBoxEl.classList.add("hidden");
           }
         }
@@ -3846,6 +3888,21 @@
         showStatus("Firebase write error: " + err.message);
       });
     });
+
+    if (revealRefBtn) {
+      revealRefBtn.addEventListener("click", () => {
+        if (!isGameMaster || !liveRef || currentState.cardIndex < 0) return;
+        const nextRefRevealed = !currentState.referenceRevealed;
+        update(liveRef, {
+          referenceRevealed: nextRefRevealed,
+          updatedAt: Date.now()
+        }).then(() => {
+          showStatus(nextRefRevealed ? "Source link revealed to players!" : "Source link hidden from players.");
+        }).catch(err => {
+          showStatus("Firebase write error: " + err.message);
+        });
+      });
+    }
 
     wrongBuzzBtn.addEventListener("click", () => {
       if (!isGameMaster) return;
@@ -4196,6 +4253,7 @@
         cardIndex: -1,
         deck: "",
         revealed: false,
+        referenceRevealed: false,
         lastPeek: null,
         buzzer: null,
         selectedChoice: null,
