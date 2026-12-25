@@ -1719,6 +1719,87 @@
       background: #334155;
       color: #fff;
     }
+
+    .vote-trigger-btn {
+      background: linear-gradient(180deg, #a855f7 0%, #6b21a8 100%);
+      color: #f3e8ff;
+      border: 1px solid #d8b4fe;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .vote-trigger-btn:hover { filter: brightness(1.1); }
+
+    .vote-modal {
+      position: relative;
+      width: 100%;
+      max-width: 480px;
+      background: linear-gradient(160deg, rgba(15, 32, 56, 0.98), rgba(10, 21, 38, 0.99));
+      border: 2px solid #c99b49;
+      border-radius: 16px;
+      padding: 24px 18px 18px;
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.72);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 85vh;
+      overflow-y: auto;
+    }
+    .vote-entry-row {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .vote-entry-author {
+      font-size: 0.8rem;
+      font-weight: 800;
+      color: #93c5fd;
+    }
+    .vote-entry-text {
+      font-size: 0.95rem;
+      color: #f8fafc;
+      line-height: 1.35;
+    }
+    .vote-rank-btns {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .vote-rank-btn {
+      flex: 1;
+      min-width: 82px;
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #e2e8f0;
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .vote-rank-btn.picked-1 { background: rgba(234, 179, 8, 0.28); border-color: #facc15; color: #fef08a; }
+    .vote-rank-btn.picked-2 { background: rgba(148, 163, 184, 0.28); border-color: #cbd5e1; color: #f8fafc; }
+    .vote-rank-btn.picked-3 { background: rgba(217, 119, 6, 0.28); border-color: #f59e0b; color: #fed7aa; }
+    .vote-tally-box {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(201, 155, 73, 0.35);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.84rem;
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
   </style>
 </head>
 <body>
@@ -1844,6 +1925,7 @@
         <span>Free Response</span>
         <div class="fr-item-actions">
           <button id="revealAllResponsesBtn" class="link-btn hidden">Reveal All</button>
+          <button id="voteResponsesBtn" class="vote-trigger-btn hidden">🗳️ Vote</button>
           <button id="clearResponsesBtn" class="link-btn hidden">Clear Responses</button>
         </div>
       </div>
@@ -1923,6 +2005,25 @@
         <button id="deckPickerCloseBtn" class="gm-picker-close" aria-label="Close">×</button>
       </div>
       <div id="deckPickerGrid" class="deck-picker-grid"></div>
+    </div>
+  </div>
+
+  <!-- Free Response Vote Modal -->
+  <div id="voteBackdrop" class="gm-picker-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="voteTitle">
+    <div class="vote-modal">
+      <div class="gm-picker-header">
+        <span id="voteTitle">🗳️ Vote on Free Responses</span>
+        <button id="voteCloseBtn" class="gm-picker-close" aria-label="Close">×</button>
+      </div>
+      <div id="voteSubtitle" class="switch-modal-body" style="font-size:0.84rem;color:#cbd5e1;">
+        Pick 1st (3 pts), 2nd (2 pts), and 3rd (1 pt). You can vote for yourself; votes lock once submitted.
+      </div>
+      <div id="voteEntriesList" style="display:flex;flex-direction:column;gap:8px;"></div>
+      <div id="voteTallyBox" class="vote-tally-box hidden"></div>
+      <div class="switch-modal-actions">
+        <button id="submitVoteBtn" class="switch-allow-btn">Submit Votes</button>
+        <button id="awardVoteBtn" class="vote-trigger-btn hidden" style="flex:1;border-radius:10px;padding:10px 12px;">🏆 Award Medals & Close</button>
+      </div>
     </div>
   </div>
 
@@ -2361,6 +2462,15 @@
     const gmResponsesListEl = document.getElementById("gmResponsesList");
     const clearResponsesBtn = document.getElementById("clearResponsesBtn");
     const revealAllResponsesBtn = document.getElementById("revealAllResponsesBtn");
+    const voteResponsesBtn = document.getElementById("voteResponsesBtn");
+    const voteBackdrop = document.getElementById("voteBackdrop");
+    const voteCloseBtn = document.getElementById("voteCloseBtn");
+    const voteEntriesList = document.getElementById("voteEntriesList");
+    const voteTallyBox = document.getElementById("voteTallyBox");
+    const submitVoteBtn = document.getElementById("submitVoteBtn");
+    const awardVoteBtn = document.getElementById("awardVoteBtn");
+    let draftVotePicks = { 1: null, 2: null, 3: null };
+    let lastAutoOpenedVoteCard = null;
     const deckBarEl = document.getElementById("deckBar");
     const deckPillsEl = document.getElementById("deckPills");
     const deckPickerBackdrop = document.getElementById("deckPickerBackdrop");
@@ -2493,6 +2603,7 @@
         dismissChallengeBtn.classList.remove("hidden");
         gmResponsesListEl.classList.remove("hidden");
         revealAllResponsesBtn.classList.remove("hidden");
+        voteResponsesBtn.classList.remove("hidden");
         clearResponsesBtn.classList.remove("hidden");
         becomeGMBtn.classList.add("hidden");
         crownGMBtn.classList.remove("hidden");
@@ -2521,6 +2632,7 @@
         dismissChallengeBtn.classList.add("hidden");
         gmResponsesListEl.classList.remove("hidden");
         revealAllResponsesBtn.classList.add("hidden");
+        voteResponsesBtn.classList.add("hidden");
         clearResponsesBtn.classList.add("hidden");
         timer30Btn.disabled = true;
         timer60Btn.disabled = true;
@@ -2890,6 +3002,7 @@
         correctTs: null,
         wrongTs: null,
         responses: null,
+        votePhase: null,
         cardHistory,
         historyCursor,
         updatedAt: Date.now(),
@@ -3487,6 +3600,18 @@
       // Render Game Master's live list of all submitted free responses
       renderResponses(responses);
 
+      // Sync Vote modal for everyone when GM opens voting
+      const votePhase = state && state.votePhase ? state.votePhase : null;
+      const voteToken = votePhase && votePhase.open ? `${state.cardIndex}_${votePhase.openedAt || 0}` : null;
+      if (voteToken && voteToken !== lastAutoOpenedVoteCard) {
+        lastAutoOpenedVoteCard = voteToken;
+        draftVotePicks = { 1: null, 2: null, 3: null };
+        voteBackdrop.classList.remove("hidden");
+      }
+      if (voteBackdrop && !voteBackdrop.classList.contains("hidden")) {
+        renderVoteModal(state);
+      }
+
       // Buzzer banner
       if (buzzer && buzzer.name) {
         const pickedLabel = state && state.selectedChoice ? ` — Picked ${state.selectedChoice}` : "";
@@ -4057,6 +4182,212 @@
       } else {
         showStatus(`Room code: ${currentGameCode}`);
       }
+    });
+
+
+    function computeMedalAwards(entries, ballots) {
+      const totals = {};
+      entries.forEach(([key]) => { totals[key] = 0; });
+      Object.values(ballots || {}).forEach(b => {
+        if (!b || !b.picks) return;
+        if (b.picks[1] && totals[b.picks[1]] !== undefined) totals[b.picks[1]] += 3;
+        if (b.picks[2] && totals[b.picks[2]] !== undefined) totals[b.picks[2]] += 2;
+        if (b.picks[3] && totals[b.picks[3]] !== undefined) totals[b.picks[3]] += 1;
+      });
+
+      const ranked = entries
+        .map(([key, data]) => ({ key, name: data.name || key, points: totals[key] || 0 }))
+        .sort((a, b) => b.points - a.points);
+
+      const medalPool = [3, 2, 1];
+      const medalLabels = ["🥇 Gold", "🥈 Silver", "🥉 Bronze"];
+      const awards = {};
+      let i = 0;
+      let medalIdx = 0;
+
+      while (i < ranked.length && medalIdx < 3) {
+        let j = i;
+        while (j < ranked.length && ranked[j].points === ranked[i].points) j++;
+        const tieGroup = ranked.slice(i, j);
+        const slots = [];
+        for (let s = 0; s < tieGroup.length && medalIdx < 3; s++, medalIdx++) {
+          slots.push(medalPool[medalIdx]);
+        }
+        const sumSlots = slots.reduce((acc, v) => acc + v, 0);
+        const splitPts = Math.round((sumSlots / tieGroup.length) * 10) / 10;
+        const label = medalLabels[i] || "🏅 Medal";
+        tieGroup.forEach(item => {
+          awards[item.key] = { name: item.name, votes: item.points, award: splitPts, label };
+        });
+        i = j;
+      }
+      return { totals, awards };
+    }
+
+    function renderVoteModal(state) {
+      if (!voteBackdrop) return;
+      const votePhase = state && state.votePhase ? state.votePhase : null;
+      const responses = (state && state.responses) || {};
+      const entries = Object.entries(responses)
+        .filter(([, v]) => v && typeof v.text === "string")
+        .sort((a, b) => (a[1].ts || 0) - (b[1].ts || 0));
+
+      const voterKey = playerName ? sanitizeKey(playerName) : (isGameMaster ? "_gm" : "");
+      const ballots = (votePhase && votePhase.ballots) || {};
+      const myBallot = voterKey ? ballots[voterKey] : null;
+      const isLocked = !!myBallot;
+      const isAwarded = !!(votePhase && votePhase.awarded);
+
+      if (myBallot && myBallot.picks) {
+        draftVotePicks = { ...myBallot.picks };
+      }
+
+      voteEntriesList.innerHTML = "";
+      if (entries.length === 0) {
+        voteEntriesList.innerHTML = `<div class="score-empty">No free-response answers submitted yet.</div>`;
+      } else {
+        entries.forEach(([key, data]) => {
+          const row = document.createElement("div");
+          row.className = "vote-entry-row";
+
+          const author = document.createElement("div");
+          author.className = "vote-entry-author";
+          author.textContent = data.name || "Player";
+
+          const text = document.createElement("div");
+          text.className = "vote-entry-text";
+          text.textContent = data.text;
+
+          const btns = document.createElement("div");
+          btns.className = "vote-rank-btns";
+
+          [
+            { rank: 1, label: "🥇 1st (3pt)" },
+            { rank: 2, label: "🥈 2nd (2pt)" },
+            { rank: 3, label: "🥉 3rd (1pt)" }
+          ].forEach(({ rank, label }) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            const isPicked = draftVotePicks[rank] === key;
+            b.className = "vote-rank-btn" + (isPicked ? ` picked-${rank}` : "");
+            b.textContent = label;
+            b.disabled = isLocked || isAwarded;
+            b.addEventListener("click", () => {
+              // Clear this key from any other rank first
+              [1, 2, 3].forEach(r => {
+                if (draftVotePicks[r] === key) draftVotePicks[r] = null;
+              });
+              draftVotePicks[rank] = draftVotePicks[rank] === key ? null : key;
+              renderVoteModal(currentState);
+            });
+            btns.appendChild(b);
+          });
+
+          row.appendChild(author);
+          row.appendChild(text);
+          row.appendChild(btns);
+          voteEntriesList.appendChild(row);
+        });
+      }
+
+      const { totals, awards } = computeMedalAwards(entries, ballots);
+      const ballotCount = Object.keys(ballots).length;
+      voteTallyBox.classList.remove("hidden");
+      const tallyLines = entries.map(([key, data]) => {
+        const pts = totals[key] || 0;
+        const aw = awards[key];
+        return `${data.name || key}: ${pts} vote pts${aw ? ` (${aw.label} → +${aw.award})` : ""}`;
+      });
+      voteTallyBox.innerHTML = `<strong>Ballots received: ${ballotCount}</strong>` +
+        (tallyLines.length ? tallyLines.map(l => `<div>${l}</div>`).join("") : "<div>No entries</div>");
+
+      submitVoteBtn.disabled = isLocked || isAwarded || !voterKey || entries.length === 0;
+      submitVoteBtn.textContent = isAwarded ? "Voting Closed" : (isLocked ? "Vote Locked ✓" : "Submit Votes");
+
+      if (isGameMaster) {
+        awardVoteBtn.classList.remove("hidden");
+        awardVoteBtn.disabled = isAwarded || entries.length === 0;
+        awardVoteBtn.textContent = isAwarded ? "Medals Awarded ✓" : "🏆 Award Medals & Close";
+      } else {
+        awardVoteBtn.classList.add("hidden");
+      }
+    }
+
+    voteResponsesBtn.addEventListener("click", () => {
+      if (!isGameMaster || !liveRef) return;
+      draftVotePicks = { 1: null, 2: null, 3: null };
+      const responses = (currentState && currentState.responses) || {};
+      const updates = {
+        "votePhase/open": true,
+        "votePhase/openedAt": Date.now(),
+        "votePhase/cardIndex": currentState ? currentState.cardIndex : -1,
+        updatedAt: Date.now()
+      };
+      // Auto-reveal all free responses when opening the vote
+      Object.keys(responses).forEach(k => {
+        if (responses[k] && typeof responses[k].text === "string") {
+          updates[`responses/${k}/revealed`] = true;
+        }
+      });
+      update(liveRef, updates).then(() => {
+        voteBackdrop.classList.remove("hidden");
+        renderVoteModal(currentState);
+      });
+    });
+
+    submitVoteBtn.addEventListener("click", () => {
+      if (!liveRef) return;
+      const voterKey = playerName ? sanitizeKey(playerName) : (isGameMaster ? "_gm" : "");
+      if (!voterKey) return;
+      const ballots = (currentState && currentState.votePhase && currentState.votePhase.ballots) || {};
+      if (ballots[voterKey]) return; // Locked once submitted
+
+      runTransaction(gameSubRef(`votePhase/ballots/${voterKey}`), (existing) => {
+        if (existing) return; // Already submitted
+        return {
+          voter: playerName || "Game Master",
+          picks: { ...draftVotePicks },
+          ts: Date.now()
+        };
+      }).then(res => {
+        if (res && res.committed) {
+          showStatus("Votes submitted and locked!");
+        }
+      });
+    });
+
+    awardVoteBtn.addEventListener("click", () => {
+      if (!isGameMaster || !liveRef) return;
+      const votePhase = (currentState && currentState.votePhase) || {};
+      if (votePhase.awarded) return;
+
+      const responses = (currentState && currentState.responses) || {};
+      const entries = Object.entries(responses)
+        .filter(([, v]) => v && typeof v.text === "string")
+        .sort((a, b) => (a[1].ts || 0) - (b[1].ts || 0));
+      const { awards } = computeMedalAwards(entries, votePhase.ballots || {});
+
+      Object.entries(awards).forEach(([key, info]) => {
+        const scoreRef = gameSubRef(`scores/${key}`);
+        runTransaction(scoreRef, (existing) => {
+          const prev = (existing && typeof existing.score === "number") ? existing.score : 0;
+          const name = (existing && existing.name) || info.name || key;
+          return { name, score: Math.round((prev + info.award) * 10) / 10 };
+        }).catch(() => {});
+      });
+
+      update(liveRef, {
+        "votePhase/awarded": true,
+        "votePhase/open": false,
+        updatedAt: Date.now()
+      }).then(() => {
+        showStatus("Medals awarded & voting closed!");
+      });
+    });
+
+    voteCloseBtn.addEventListener("click", () => voteBackdrop.classList.add("hidden"));
+    voteBackdrop.addEventListener("click", (e) => {
+      if (e.target === voteBackdrop) voteBackdrop.classList.add("hidden");
     });
 
     // Load Sheet Data & Start Live Listener
