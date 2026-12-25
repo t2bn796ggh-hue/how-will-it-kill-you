@@ -1567,14 +1567,197 @@
       overflow-y: auto;
       min-height: 0;
     }
+
+    /* Start Screen / Lobby Overlay */
+    .start-screen {
+      width: 100%;
+      max-width: 540px;
+      background: linear-gradient(160deg, rgba(15, 32, 56, 0.96), rgba(10, 21, 38, 0.98));
+      border: 2px solid #c99b49;
+      border-radius: 18px;
+      padding: 24px 20px;
+      box-shadow:
+        inset 0 0 0 3px rgba(15, 32, 56, 0.9),
+        inset 0 0 0 4px rgba(212, 175, 55, 0.45),
+        0 18px 42px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      text-align: center;
+      margin-top: 8px;
+    }
+
+    .start-screen h1 {
+      font-size: 1.65rem;
+      letter-spacing: -0.02em;
+      color: #fde6b1;
+    }
+
+    .start-subtitle {
+      font-size: 0.9rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .lobby-roster-box {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(201, 155, 73, 0.35);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .lobby-roster-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #e5c16c;
+    }
+
+    .lobby-roster-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      min-height: 28px;
+    }
+
+    .lobby-player-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(59, 130, 246, 0.18);
+      border: 1px solid rgba(59, 130, 246, 0.45);
+      color: #bfdbfe;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+
+    .lobby-player-chip.is-me {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: rgba(16, 185, 129, 0.55);
+      color: #a7f3d0;
+    }
+
+    .start-game-btn {
+      width: 100%;
+      background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+      color: #fff;
+      border: 1.5px solid #86efac;
+      border-radius: 12px;
+      padding: 12px 18px;
+      font-size: 1rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(34, 197, 94, 0.35);
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+
+    .start-game-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .start-game-btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .active-game-pill-btn {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fde68a;
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .active-game-pill-btn:hover {
+      background: rgba(245, 158, 11, 0.28);
+    }
+
+    .game-code-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(201, 155, 73, 0.18);
+      border: 1px solid rgba(201, 155, 73, 0.5);
+      color: #fde6b1;
+      cursor: pointer;
+    }
+
+    .lobby-return-btn {
+      background: rgba(30, 41, 59, 0.9);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      border-radius: 999px;
+      padding: 5px 12px;
+      height: 32px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .lobby-return-btn:hover {
+      background: #334155;
+      color: #fff;
+    }
   </style>
 </head>
 <body>
-  <div class="container">
+  <!-- Start Screen / Lobby (QR code lands here) -->
+  <section id="startScreen" class="start-screen">
+    <h1>How Will It Kill You?</h1>
+    <p class="start-subtitle">Enter your name to join the lobby. When everyone is ready, hit <strong>Start Game</strong> to mint a new room code and randomly pick a Game Master.</p>
+
+    <div class="join-row">
+      <input id="lobbyNameInput" class="join-input" type="text" maxlength="20" placeholder="Enter your name or team name..." />
+      <button id="lobbyJoinBtn" class="join-btn">Join Lobby</button>
+    </div>
+
+    <div class="lobby-roster-box">
+      <div class="lobby-roster-header">
+        <span>Waiting in Lobby</span>
+        <span id="lobbyCount">0 ready</span>
+      </div>
+      <div id="lobbyRosterList" class="lobby-roster-list">
+        <div class="score-empty" style="width:100%;padding:4px 0;">No players yet — be the first to join!</div>
+      </div>
+    </div>
+
+    <button id="startGameBtn" class="start-game-btn" disabled>🎲 Start Game (Random GM)</button>
+
+    <div id="lobbyActiveGameWrap" class="hidden" style="display:flex;flex-direction:column;gap:8px;align-items:center;">
+      <button id="joinActiveGameBtn" class="active-game-pill-btn"></button>
+    </div>
+  </section>
+
+  <div id="gameContainer" class="container hidden">
     <header>
       <h1>How Will It Kill You?</h1>
-      <div id="modePill" class="mode-pill">Loading...</div>
+      <div style="display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:6px;">
+        <div id="modePill" class="mode-pill" style="margin-top:0;">Loading...</div>
+        <button id="gameCodeBadge" class="game-code-badge hidden" title="Tap to copy room link">Room: —</button>
+      </div>
       <div class="top-bar">
+        <button id="backToLobbyBtn" class="lobby-return-btn" title="Return to Start Screen / Lobby">Lobby</button>
         <button id="rulesBtn" class="rules-btn" title="View game rules" aria-label="View game rules">📜 Rules</button>
         <button id="crownGMBtn" class="crown-gm-btn hidden" title="Pick a new Game Master" aria-label="Pick a new Game Master">👑</button>
         <button id="becomeGMBtn" class="become-gm-btn hidden">👑 Become GM</button>
@@ -1788,11 +1971,60 @@
 
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
-    const liveRef = ref(db, "liveState");
-    const buzzerRef = ref(db, "liveState/buzzer");
-    const scoresRef = ref(db, "liveState/scores");
-    const responsesRef = ref(db, "liveState/responses");
-    const challengesRef = ref(db, "liveState/challengesUsed");
+    const lobbyRef = ref(db, "lobby");
+    const lobbyPlayersRef = ref(db, "lobby/players");
+    const lobbyActiveCodeRef = ref(db, "lobby/activeGameCode");
+
+    let currentGameCode = new URLSearchParams(window.location.search).get("game") || "";
+    if (currentGameCode) {
+      currentGameCode = currentGameCode.toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+    }
+
+    let liveRef = null;
+    let buzzerRef = null;
+    let scoresRef = null;
+    let responsesRef = null;
+    let challengesRef = null;
+    let unsubscribeLive = null;
+    let latestLobbyPlayers = {};
+    let latestActiveGameCode = "";
+
+    function setActiveGameCode(code) {
+      currentGameCode = (code || "").toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+      if (currentGameCode) {
+        liveRef = ref(db, `games/${currentGameCode}`);
+        buzzerRef = ref(db, `games/${currentGameCode}/buzzer`);
+        scoresRef = ref(db, `games/${currentGameCode}/scores`);
+        responsesRef = ref(db, `games/${currentGameCode}/responses`);
+        challengesRef = ref(db, `games/${currentGameCode}/challengesUsed`);
+        const url = new URL(window.location.href);
+        url.searchParams.set("game", currentGameCode);
+        window.history.replaceState({}, "", url.toString());
+        if (gameCodeBadgeEl) {
+          gameCodeBadgeEl.textContent = `Room: ${currentGameCode}`;
+          gameCodeBadgeEl.classList.remove("hidden");
+        }
+      } else {
+        liveRef = buzzerRef = scoresRef = responsesRef = challengesRef = null;
+        const url = new URL(window.location.href);
+        url.searchParams.delete("game");
+        window.history.replaceState({}, "", url.toString());
+        if (gameCodeBadgeEl) gameCodeBadgeEl.classList.add("hidden");
+      }
+    }
+
+    function generateGameCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let code = "";
+      for (let i = 0; i < 4; i++) {
+        code += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      return code;
+    }
+
+    function gameSubRef(subPath) {
+      return ref(db, `games/${currentGameCode}/${subPath}`);
+    }
 
     // Your Google Sheet published CSV endpoint (export?format=csv preserves both text and numeric answers regardless of sort order)
     const SHEET_ID = "1UaUWV1o5ZEoXI_vzAuJePzTCqWggWsd1-gDdb6VbRaA";
@@ -2070,6 +2302,17 @@
     }
 
     // DOM Elements
+    const startScreenEl = document.getElementById("startScreen");
+    const gameContainerEl = document.getElementById("gameContainer");
+    const lobbyNameInput = document.getElementById("lobbyNameInput");
+    const lobbyJoinBtn = document.getElementById("lobbyJoinBtn");
+    const lobbyRosterList = document.getElementById("lobbyRosterList");
+    const lobbyCountEl = document.getElementById("lobbyCount");
+    const startGameBtn = document.getElementById("startGameBtn");
+    const lobbyActiveGameWrap = document.getElementById("lobbyActiveGameWrap");
+    const joinActiveGameBtn = document.getElementById("joinActiveGameBtn");
+    const gameCodeBadgeEl = document.getElementById("gameCodeBadge");
+    const backToLobbyBtn = document.getElementById("backToLobbyBtn");
     const modePillEl = document.getElementById("modePill");
     const layoutToggleBtn = document.getElementById("layoutToggleBtn");
     const layoutToggleLabel = document.getElementById("layoutToggleLabel");
@@ -2390,7 +2633,7 @@
       localStorage.setItem("hwiky_player_name", playerName);
       syncPlayerJoinUI();
       const key = sanitizeKey(playerName);
-      runTransaction(ref(db, `liveState/scores/${key}`), (existing) => {
+      runTransaction(gameSubRef(`scores/${key}`), (existing) => {
         if (existing === null) {
           return { name: playerName, score: 0 };
         }
@@ -2413,7 +2656,7 @@
       const authorName = playerName;
       const key = sanitizeKey(playerName);
 
-      set(ref(db, `liveState/responses/${key}`), {
+      set(gameSubRef(`responses/${key}`), {
         name: authorName,
         text,
         isGM: isGameMaster,
@@ -2941,7 +3184,7 @@
           revBtn.textContent = isRev ? "Hide" : "Reveal";
           revBtn.title = isRev ? "Hide from players" : "Reveal this response to players";
           revBtn.addEventListener("click", () => {
-            update(ref(db, `liveState/responses/${key}`), { revealed: !isRev });
+            update(gameSubRef(`responses/${key}`), { revealed: !isRev });
           });
 
           const rmBtn = document.createElement("button");
@@ -2949,7 +3192,7 @@
           rmBtn.textContent = "×";
           rmBtn.title = "Delete response";
           rmBtn.addEventListener("click", () => {
-            remove(ref(db, `liveState/responses/${key}`));
+            remove(gameSubRef(`responses/${key}`));
           });
 
           actions.appendChild(revBtn);
@@ -3047,14 +3290,14 @@
           minusBtn.className = "mini-btn minus";
           minusBtn.textContent = "−1";
           minusBtn.addEventListener("click", () => {
-            update(ref(db, `liveState/scores/${key}`), { score: (data.score || 0) - 1 });
+            update(gameSubRef(`scores/${key}`), { score: (data.score || 0) - 1 });
           });
 
           const plusBtn = document.createElement("button");
           plusBtn.className = "mini-btn plus";
           plusBtn.textContent = "+1";
           plusBtn.addEventListener("click", () => {
-            update(ref(db, `liveState/scores/${key}`), { score: (data.score || 0) + 1 });
+            update(gameSubRef(`scores/${key}`), { score: (data.score || 0) + 1 });
           });
 
           const rmBtn = document.createElement("button");
@@ -3062,7 +3305,7 @@
           rmBtn.textContent = "×";
           rmBtn.title = "Remove player";
           rmBtn.addEventListener("click", () => {
-            remove(ref(db, `liveState/scores/${key}`));
+            remove(gameSubRef(`scores/${key}`));
           });
 
           btns.appendChild(minusBtn);
@@ -3401,7 +3644,7 @@
       if (buzzedName) {
         const bKey = sanitizeKey(buzzedName);
         updates[`lockedOutPlayers/${bKey}`] = true;
-        const scoreRef = ref(db, `liveState/scores/${bKey}`);
+        const scoreRef = gameSubRef(`scores/${bKey}`);
         runTransaction(scoreRef, (existing) => {
           if (existing === null) return { name: buzzedName, score: -1 };
           return { name: existing.name || buzzedName, score: (existing.score || 0) - 1 };
@@ -3424,7 +3667,7 @@
       lastTimerEndAt = 0;
       if (buzzedName) {
         const bKey = sanitizeKey(buzzedName);
-        runTransaction(ref(db, `liveState/scores/${bKey}`), (existing) => {
+        runTransaction(gameSubRef(`scores/${bKey}`), (existing) => {
           if (existing === null) return { name: buzzedName, score: 2 };
           return { name: existing.name || buzzedName, score: (existing.score || 0) + 2 };
         });
@@ -3617,6 +3860,175 @@
       });
     }
 
+
+    function showStartScreen() {
+      if (unsubscribeLive) {
+        unsubscribeLive();
+        unsubscribeLive = null;
+      }
+      stopTimerAudio();
+      lastTimerEndAt = 0;
+      lastBuzzerTs = null;
+      lastCorrectTs = null;
+      lastWrongTs = null;
+      lastSeenPeekId = null;
+      setActiveGameCode("");
+      document.body.classList.remove("desktop-mode");
+      gameContainerEl.classList.add("hidden");
+      startScreenEl.classList.remove("hidden");
+      if (playerName) {
+        lobbyNameInput.value = playerName;
+      }
+    }
+
+    function enterGame(code) {
+      if (!code) return;
+      if (unsubscribeLive) {
+        unsubscribeLive();
+        unsubscribeLive = null;
+      }
+      setActiveGameCode(code);
+      startScreenEl.classList.add("hidden");
+      gameContainerEl.classList.remove("hidden");
+      lastBuzzerTs = null;
+      lastCorrectTs = null;
+      lastWrongTs = null;
+      lastSeenPeekId = null;
+      unsubscribeLive = onValue(liveRef, (snapshot) => {
+        const val = snapshot.val();
+        if (val) {
+          currentState = val;
+          renderState(currentState);
+        } else {
+          renderState(null);
+        }
+      }, (error) => {
+        showStatus("Firebase sync error: " + error.message);
+      });
+    }
+
+    function renderLobbyRoster() {
+      const entries = Object.entries(latestLobbyPlayers || {})
+        .filter(([, v]) => v && typeof v.name === "string")
+        .sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0));
+      lobbyCountEl.textContent = `${entries.length} ready`;
+      startGameBtn.disabled = entries.length === 0;
+      lobbyRosterList.innerHTML = "";
+      if (entries.length === 0) {
+        lobbyRosterList.innerHTML = `<div class="score-empty" style="width:100%;padding:4px 0;">No players yet — be the first to join!</div>`;
+        return;
+      }
+      const myKey = playerName ? sanitizeKey(playerName) : "";
+      entries.forEach(([key, data]) => {
+        const chip = document.createElement("span");
+        chip.className = "lobby-player-chip" + (key === myKey ? " is-me" : "");
+        chip.textContent = data.name;
+        lobbyRosterList.appendChild(chip);
+      });
+    }
+
+    function joinLobby() {
+      const cleaned = lobbyNameInput.value.trim();
+      if (!cleaned) return;
+      playerName = cleaned;
+      localStorage.setItem("hwiky_player_name", playerName);
+      const key = sanitizeKey(playerName);
+      set(ref(db, `lobby/players/${key}`), {
+        name: playerName,
+        sessionId,
+        joinedAt: Date.now()
+      }).then(() => {
+        showStatus(`Joined lobby as ${playerName}`);
+      }).catch(err => {
+        showStatus("Lobby error: " + err.message);
+      });
+    }
+
+    async function startNewGameFromLobby() {
+      const entries = Object.entries(latestLobbyPlayers || {})
+        .filter(([, v]) => v && typeof v.name === "string");
+      if (entries.length === 0) return;
+
+      const newCode = generateGameCode();
+      const gmEntry = entries[Math.floor(Math.random() * entries.length)];
+      const randomGMKey = gmEntry[0];
+      const scores = {};
+      const activeSessions = {};
+      entries.forEach(([k, v]) => {
+        scores[k] = { name: v.name, score: 0 };
+        if (v.sessionId) activeSessions[k] = v.sessionId;
+      });
+
+      const poolName = "All Decks";
+      refillPool(poolName);
+
+      const newGameData = {
+        status: "playing",
+        createdAt: Date.now(),
+        currentGM: randomGMKey,
+        cardIndex: -1,
+        deck: "",
+        revealed: false,
+        lastPeek: null,
+        buzzer: null,
+        selectedChoice: null,
+        eliminatedChoices: [],
+        lockedOutPlayers: null,
+        showChoices: true,
+        timerEndAt: 0,
+        timerPausedRemainingMs: 0,
+        timerDurationMs: 0,
+        correctTs: null,
+        wrongTs: null,
+        responses: null,
+        challengesUsed: null,
+        activeChallenge: null,
+        cardHistory: null,
+        historyCursor: -1,
+        scores,
+        activeSessions,
+        deckPools: { [sanitizeKey(poolName)]: deckPools[poolName] },
+        updatedAt: Date.now()
+      };
+
+      try {
+        await set(ref(db, `games/${newCode}`), newGameData);
+        await update(lobbyRef, {
+          activeGameCode: newCode,
+          players: null,
+          lastStartedAt: Date.now()
+        });
+        enterGame(newCode);
+      } catch (err) {
+        showStatus("Error starting game: " + err.message);
+      }
+    }
+
+    lobbyJoinBtn.addEventListener("click", joinLobby);
+    lobbyNameInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") joinLobby();
+    });
+    startGameBtn.addEventListener("click", startNewGameFromLobby);
+    joinActiveGameBtn.addEventListener("click", () => {
+      if (latestActiveGameCode) enterGame(latestActiveGameCode);
+    });
+    backToLobbyBtn.addEventListener("click", () => {
+      showStartScreen();
+    });
+    gameCodeBadgeEl.addEventListener("click", () => {
+      if (!currentGameCode) return;
+      const shareUrl = window.location.href;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(shareUrl).then(() => {
+          showStatus(`Copied link for Room ${currentGameCode}!`);
+        }).catch(() => {
+          showStatus(`Room code: ${currentGameCode}`);
+        });
+      } else {
+        showStatus(`Room code: ${currentGameCode}`);
+      }
+    });
+
     // Load Sheet Data & Start Live Listener
     async function init() {
       try {
@@ -3648,18 +4060,33 @@
         updatePoolInfo();
         if (isGameMaster) drawBtn.disabled = false;
 
-        // Listen to Firebase Realtime Database for live sync
-        onValue(liveRef, (snapshot) => {
-          const val = snapshot.val();
-          if (val) {
-            currentState = val;
-            renderState(currentState);
-          } else {
-            renderState(null);
-          }
-        }, (error) => {
-          showStatus("Firebase sync error: " + error.message);
+        // Always watch the Lobby so players see each other & auto-follow Start Game
+        onValue(lobbyPlayersRef, (snap) => {
+          latestLobbyPlayers = snap.val() || {};
+          renderLobbyRoster();
         });
+
+        onValue(lobbyActiveCodeRef, (snap) => {
+          const activeCode = snap.val() || "";
+          latestActiveGameCode = activeCode;
+          if (activeCode) {
+            joinActiveGameBtn.textContent = `Join Active Game (${activeCode})`;
+            lobbyActiveGameWrap.classList.remove("hidden");
+            // If this player was waiting in the lobby, auto-enter the newly started game
+            const inStartScreen = !startScreenEl.classList.contains("hidden");
+            if (inStartScreen && playerName && latestLobbyPlayers[sanitizeKey(playerName)]) {
+              enterGame(activeCode);
+            }
+          } else {
+            lobbyActiveGameWrap.classList.add("hidden");
+          }
+        });
+
+        if (currentGameCode) {
+          enterGame(currentGameCode);
+        } else {
+          showStartScreen();
+        }
       } catch (err) {
         showStatus("Error loading cards: " + err.message);
       }
