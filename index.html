@@ -2801,7 +2801,7 @@
         clearBuzzBtn.classList.remove("hidden");
         resetScoresBtn.classList.remove("hidden");
         resetChallengesBtn.classList.remove("hidden");
-        if (grantChallengeBtn) grantChallengeBtn.classList.remove("hidden");
+        if (typeof grantChallengeBtn !== "undefined" && grantChallengeBtn) grantChallengeBtn.classList.remove("hidden");
         resetDeckBtn.classList.remove("hidden");
         newGameBtn.classList.remove("hidden");
         dismissChallengeBtn.classList.remove("hidden");
@@ -2831,7 +2831,7 @@
         clearBuzzBtn.classList.add("hidden");
         resetScoresBtn.classList.add("hidden");
         resetChallengesBtn.classList.add("hidden");
-        if (grantChallengeBtn) grantChallengeBtn.classList.add("hidden");
+        if (typeof grantChallengeBtn !== "undefined" && grantChallengeBtn) grantChallengeBtn.classList.add("hidden");
         resetDeckBtn.classList.add("hidden");
         newGameBtn.classList.add("hidden");
         dismissChallengeBtn.classList.add("hidden");
@@ -4803,7 +4803,7 @@
     }
 
 
-    const grantChallengeBtn = document.getElementById("grantChallengeBtn");
+    var grantChallengeBtn = document.getElementById("grantChallengeBtn");
     const grantChallengeBackdrop = document.getElementById("grantChallengeBackdrop");
     const grantChallengeCloseBtn = document.getElementById("grantChallengeCloseBtn");
     const grantChallengeList = document.getElementById("grantChallengeList");
