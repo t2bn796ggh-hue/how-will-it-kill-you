@@ -1910,6 +1910,21 @@
       outline: none;
     }
     .add-clue-textarea:focus { border-color: var(--secondary); }
+
+    .grant-challenge-btn {
+      border: 1px solid rgba(239, 68, 68, 0.7);
+      background: linear-gradient(135deg, #b91c1c, #7f1d1d);
+      color: #fef2f2;
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-size: 0.95rem;
+      line-height: 1;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(185, 28, 28, 0.35);
+      transition: transform 0.08s ease, opacity 0.15s ease, background 0.15s ease;
+    }
+    .grant-challenge-btn:hover { background: linear-gradient(135deg, #dc2626, #991b1b); }
+    .grant-challenge-btn:active { transform: scale(0.96); }
   </style>
 </head>
 <body>
@@ -2077,6 +2092,7 @@
     <!-- Shared: Bottom Utility & Challenge Bar -->
     <div id="challengeBar" class="challenge-bar">
       <button id="challengeBtn" class="challenge-btn">Challenge!</button>
+      <button id="grantChallengeBtn" type="button" class="grant-challenge-btn hidden" title="Grant a player a challenge" aria-label="Grant a player a challenge">🥊</button>
       <button id="addClueBtn" type="button" class="add-clue-btn">➕ Add Clue</button>
       <button id="resetChallengesBtn" class="reset-challenges-btn hidden">Reset Challenges</button>
       <button id="resetDeckBtn" class="reshuffle-icon-btn hidden" title="Reshuffle current deck" aria-label="Reshuffle current deck">↻</button>
@@ -2191,6 +2207,20 @@
       <div class="switch-modal-actions">
         <button id="submitClueBtn" type="button" class="switch-allow-btn">Send for Review</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Grant Challenge Player Picker Modal (GM only) -->
+  <div id="grantChallengeBackdrop" class="gm-picker-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="grantChallengeTitle">
+    <div class="gm-picker-modal">
+      <div class="gm-picker-header">
+        <span id="grantChallengeTitle">🥊 Grant a Challenge</span>
+        <button id="grantChallengeCloseBtn" class="gm-picker-close" aria-label="Close">×</button>
+      </div>
+      <div class="switch-modal-body" style="font-size:0.84rem;color:#cbd5e1;">
+        Pick a player to grant a challenge right now.
+      </div>
+      <div id="grantChallengeList" class="gm-picker-list"></div>
     </div>
   </div>
 
@@ -2771,6 +2801,7 @@
         clearBuzzBtn.classList.remove("hidden");
         resetScoresBtn.classList.remove("hidden");
         resetChallengesBtn.classList.remove("hidden");
+        if (grantChallengeBtn) grantChallengeBtn.classList.remove("hidden");
         resetDeckBtn.classList.remove("hidden");
         newGameBtn.classList.remove("hidden");
         dismissChallengeBtn.classList.remove("hidden");
@@ -2800,6 +2831,7 @@
         clearBuzzBtn.classList.add("hidden");
         resetScoresBtn.classList.add("hidden");
         resetChallengesBtn.classList.add("hidden");
+        if (grantChallengeBtn) grantChallengeBtn.classList.add("hidden");
         resetDeckBtn.classList.add("hidden");
         newGameBtn.classList.add("hidden");
         dismissChallengeBtn.classList.add("hidden");
@@ -4767,6 +4799,73 @@
           addClueStatus.textContent = "Could not submit clue: " + err.message;
           submitClueBtn.disabled = false;
         }
+      });
+    }
+
+
+    const grantChallengeBtn = document.getElementById("grantChallengeBtn");
+    const grantChallengeBackdrop = document.getElementById("grantChallengeBackdrop");
+    const grantChallengeCloseBtn = document.getElementById("grantChallengeCloseBtn");
+    const grantChallengeList = document.getElementById("grantChallengeList");
+
+    function openGrantChallengePicker() {
+      if (!isGameMaster || !grantChallengeBackdrop || !grantChallengeList || !liveRef) return;
+      const scores = (currentState && currentState.scores) || {};
+      const entries = Object.entries(scores)
+        .filter(([, val]) => val && typeof val.name === "string")
+        .sort((a, b) => a[1].name.localeCompare(b[1].name, undefined, { sensitivity: "base" }));
+
+      grantChallengeList.innerHTML = "";
+      if (entries.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "gm-picker-empty";
+        empty.textContent = "No players in the game yet.";
+        grantChallengeList.appendChild(empty);
+      } else {
+        entries.forEach(([key, data]) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "gm-picker-item";
+          const nameSpan = document.createElement("span");
+          nameSpan.textContent = data.name;
+          const badge = document.createElement("span");
+          badge.textContent = "🥊 Grant";
+          badge.style.fontSize = "0.78rem";
+          badge.style.color = "#fca5a5";
+          btn.appendChild(nameSpan);
+          btn.appendChild(badge);
+          btn.addEventListener("click", () => {
+            grantChallengeBackdrop.classList.add("hidden");
+            const now = Date.now();
+            update(liveRef, {
+              [`challengesUsed/${key}`]: null,
+              activeChallenge: {
+                name: data.name,
+                grantedByGM: true,
+                ts: now
+              },
+              updatedAt: now
+            }).then(() => {
+              showStatus(`🥊 Granted a challenge to ${data.name}!`);
+            }).catch(err => {
+              showStatus("Firebase write error: " + err.message);
+            });
+          });
+          grantChallengeList.appendChild(btn);
+        });
+      }
+      grantChallengeBackdrop.classList.remove("hidden");
+    }
+
+    if (grantChallengeBtn) {
+      grantChallengeBtn.addEventListener("click", openGrantChallengePicker);
+    }
+    if (grantChallengeCloseBtn) {
+      grantChallengeCloseBtn.addEventListener("click", () => grantChallengeBackdrop.classList.add("hidden"));
+    }
+    if (grantChallengeBackdrop) {
+      grantChallengeBackdrop.addEventListener("click", (e) => {
+        if (e.target === grantChallengeBackdrop) grantChallengeBackdrop.classList.add("hidden");
       });
     }
 
