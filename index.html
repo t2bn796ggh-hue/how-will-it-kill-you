@@ -1849,6 +1849,67 @@
       border-color: rgba(16, 185, 129, 0.55);
       color: #6ee7b7;
     }
+
+    .add-clue-btn {
+      border: 1px solid rgba(59, 130, 246, 0.65);
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: #eff6ff;
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+      transition: transform 0.08s ease, opacity 0.15s ease, background 0.15s ease;
+    }
+    .add-clue-btn:active { transform: scale(0.97); }
+    .add-clue-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .add-clue-modal {
+      position: relative;
+      width: 100%;
+      max-width: 460px;
+      background: linear-gradient(160deg, rgba(15, 32, 56, 0.98), rgba(10, 21, 38, 0.99));
+      border: 2px solid #c99b49;
+      border-radius: 16px;
+      padding: 24px 18px 18px;
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.72);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 86vh;
+      overflow-y: auto;
+    }
+    .add-clue-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      text-align: left;
+    }
+    .add-clue-label {
+      font-size: 0.75rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #fde6b1;
+    }
+    .add-clue-textarea {
+      width: 100%;
+      min-height: 76px;
+      background: #0f172a;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      color: var(--text);
+      font-size: 0.92rem;
+      font-family: inherit;
+      resize: vertical;
+      outline: none;
+    }
+    .add-clue-textarea:focus { border-color: var(--secondary); }
   </style>
 </head>
 <body>
@@ -2016,6 +2077,7 @@
     <!-- Shared: Bottom Utility & Challenge Bar -->
     <div id="challengeBar" class="challenge-bar">
       <button id="challengeBtn" class="challenge-btn">Challenge!</button>
+      <button id="addClueBtn" type="button" class="add-clue-btn">➕ Add Clue</button>
       <button id="resetChallengesBtn" class="reset-challenges-btn hidden">Reset Challenges</button>
       <button id="resetDeckBtn" class="reshuffle-icon-btn hidden" title="Reshuffle current deck" aria-label="Reshuffle current deck">↻</button>
       <button id="newGameBtn" class="new-game-btn hidden" title="New Game (reset scores, challenges, buzzer, responses & reshuffle deck)" aria-label="New Game">☠️</button>
@@ -2082,6 +2144,52 @@
       <div class="switch-modal-actions">
         <button id="submitVoteBtn" class="switch-allow-btn">Submit Votes</button>
         <button id="awardVoteBtn" class="vote-trigger-btn hidden" style="flex:1;border-radius:10px;padding:10px 12px;">🏆 Award Medals & Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Clue Submission Modal (trimmed fields -> Apps Script Review Sheet + Firebase backup) -->
+  <div id="addClueBackdrop" class="gm-picker-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="addClueTitle">
+    <div class="add-clue-modal">
+      <div class="gm-picker-header">
+        <span id="addClueTitle">➕ Submit a Clue for Review</span>
+        <button id="addClueCloseBtn" class="gm-picker-close" aria-label="Close">×</button>
+      </div>
+      <div class="switch-modal-body" style="font-size:0.82rem;color:#cbd5e1;">
+        Send a new question &amp; answer to the review queue. Cooldown triggers after 5 submissions.
+      </div>
+      <div class="add-clue-field">
+        <label class="add-clue-label" for="clueDeckInput">Deck</label>
+        <select id="clueDeckInput" class="join-input">
+          <option value="Famous Deaths">Famous Deaths</option>
+          <option value="Witless Wagers">Witless Wagers</option>
+          <option value="Definitions">Definitions</option>
+          <option value="Medical Misadventures">Medical Misadventures</option>
+          <option value="Going Nuclear">Going Nuclear</option>
+          <option value="Poison or Snack?">Poison or Snack?</option>
+          <option value="Darwin Award">Darwin Award</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div class="add-clue-field">
+        <label class="add-clue-label" for="clueTitleInput">Title</label>
+        <input id="clueTitleInput" class="join-input" type="text" maxlength="120" placeholder="Short clue headline..." />
+      </div>
+      <div class="add-clue-field">
+        <label class="add-clue-label" for="cluePromptInput">Question / Prompt</label>
+        <textarea id="cluePromptInput" class="add-clue-textarea" maxlength="600" placeholder="Write the clue or question..."></textarea>
+      </div>
+      <div class="add-clue-field">
+        <label class="add-clue-label" for="clueAnswerInput">Answer</label>
+        <input id="clueAnswerInput" class="join-input" type="text" maxlength="300" placeholder="Correct answer..." />
+      </div>
+      <div class="add-clue-field">
+        <label class="add-clue-label" for="clueRefInput">Reference URL (optional)</label>
+        <input id="clueRefInput" class="join-input" type="url" maxlength="300" placeholder="https://en.wikipedia.org/wiki/..." />
+      </div>
+      <div id="addClueStatus" class="fr-status"></div>
+      <div class="switch-modal-actions">
+        <button id="submitClueBtn" type="button" class="switch-allow-btn">Send for Review</button>
       </div>
     </div>
   </div>
@@ -4531,6 +4639,136 @@
     voteBackdrop.addEventListener("click", (e) => {
       if (e.target === voteBackdrop) voteBackdrop.classList.add("hidden");
     });
+
+
+    // Paste your deployed Google Apps Script Web App URL here once created (optional; Firebase review queue still captures submissions)
+    const CLUE_WEBHOOK_URL = "";
+    const CLUE_COOLDOWN_LIMIT = 5;
+    const CLUE_COOLDOWN_MS = 10 * 60 * 1000; // 10 minutes after 5 submissions
+
+    const addClueBtn = document.getElementById("addClueBtn");
+    const addClueBackdrop = document.getElementById("addClueBackdrop");
+    const addClueCloseBtn = document.getElementById("addClueCloseBtn");
+    const clueDeckInput = document.getElementById("clueDeckInput");
+    const clueTitleInput = document.getElementById("clueTitleInput");
+    const cluePromptInput = document.getElementById("cluePromptInput");
+    const clueAnswerInput = document.getElementById("clueAnswerInput");
+    const clueRefInput = document.getElementById("clueRefInput");
+    const addClueStatus = document.getElementById("addClueStatus");
+    const submitClueBtn = document.getElementById("submitClueBtn");
+
+    function getClueHistory() {
+      try {
+        const raw = JSON.parse(localStorage.getItem("hwiky_clue_subs") || "[]");
+        const now = Date.now();
+        return Array.isArray(raw) ? raw.filter(ts => now - ts < CLUE_COOLDOWN_MS) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function recordClueSubmission() {
+      const list = getClueHistory();
+      list.push(Date.now());
+      localStorage.setItem("hwiky_clue_subs", JSON.stringify(list));
+    }
+
+    function updateAddClueCooldownUI() {
+      if (!addClueBtn || !submitClueBtn) return;
+      const list = getClueHistory();
+      if (list.length >= CLUE_COOLDOWN_LIMIT) {
+        const oldest = list[0];
+        const minsLeft = Math.max(1, Math.ceil((CLUE_COOLDOWN_MS - (Date.now() - oldest)) / 60000));
+        addClueStatus.textContent = `Cooldown active (5/5 sent). Try again in ~${minsLeft} min.`;
+        submitClueBtn.disabled = true;
+      } else {
+        submitClueBtn.disabled = false;
+      }
+    }
+
+    if (addClueBtn) {
+      addClueBtn.addEventListener("click", () => {
+        if (!addClueBackdrop) return;
+        addClueStatus.textContent = "";
+        addClueBackdrop.classList.remove("hidden");
+        updateAddClueCooldownUI();
+      });
+    }
+    if (addClueCloseBtn) {
+      addClueCloseBtn.addEventListener("click", () => addClueBackdrop.classList.add("hidden"));
+    }
+    if (addClueBackdrop) {
+      addClueBackdrop.addEventListener("click", (e) => {
+        if (e.target === addClueBackdrop) addClueBackdrop.classList.add("hidden");
+      });
+    }
+
+    if (submitClueBtn) {
+      submitClueBtn.addEventListener("click", async () => {
+        const list = getClueHistory();
+        if (list.length >= CLUE_COOLDOWN_LIMIT) {
+          updateAddClueCooldownUI();
+          return;
+        }
+        const deck = (clueDeckInput.value || "").trim();
+        const title = (clueTitleInput.value || "").trim();
+        const prompt = (cluePromptInput.value || "").trim();
+        const answer = (clueAnswerInput.value || "").trim();
+        const reference = (clueRefInput.value || "").trim();
+
+        if (!title || !prompt || !answer) {
+          addClueStatus.style.color = "#fca5a5";
+          addClueStatus.textContent = "Please fill in Title, Question/Prompt, and Answer.";
+          return;
+        }
+
+        const payload = {
+          submittedAt: new Date().toISOString(),
+          roomCode: currentGameCode || "LOBBY",
+          submittedBy: playerName || (isGameMaster ? "Game Master" : "Anonymous"),
+          deck,
+          title,
+          prompt,
+          answer,
+          reference
+        };
+
+        submitClueBtn.disabled = true;
+        addClueStatus.style.color = "#93c5fd";
+        addClueStatus.textContent = "Sending for review...";
+
+        try {
+          const subKey = "clue_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+          await set(ref(db, `clueSubmissions/${subKey}`), payload);
+
+          if (CLUE_WEBHOOK_URL) {
+            await fetch(CLUE_WEBHOOK_URL, {
+              method: "POST",
+              mode: "no-cors",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify(payload)
+            });
+          }
+
+          recordClueSubmission();
+          clueTitleInput.value = "";
+          cluePromptInput.value = "";
+          clueAnswerInput.value = "";
+          clueRefInput.value = "";
+          addClueStatus.style.color = "#34d399";
+          const used = getClueHistory().length;
+          addClueStatus.textContent = CLUE_WEBHOOK_URL
+            ? `Clue sent for review! (${used}/${CLUE_COOLDOWN_LIMIT} used)`
+            : `Clue saved to review queue! (${used}/${CLUE_COOLDOWN_LIMIT} used — add Apps Script URL to mirror to Sheet)`;
+          showStatus("Clue submitted for review!");
+          updateAddClueCooldownUI();
+        } catch (err) {
+          addClueStatus.style.color = "#fca5a5";
+          addClueStatus.textContent = "Could not submit clue: " + err.message;
+          submitClueBtn.disabled = false;
+        }
+      });
+    }
 
     // Load Sheet Data & Start Live Listener
     async function init() {
