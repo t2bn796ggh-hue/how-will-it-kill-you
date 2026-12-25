@@ -2541,10 +2541,31 @@
       applyGMLayout(nextMode);
     });
 
+    function assignGMWithBonus(newGMKey, prevGMKey = null) {
+      if (!newGMKey || !liveRef) return;
+      const now = Date.now();
+      const updates = { currentGM: newGMKey, updatedAt: now };
+      update(liveRef, updates).catch(err => {
+        showStatus("Firebase write error: " + err.message);
+      });
+
+      // Award +1 point on every GM change (including handoffs and re-assignments)
+      const scores = (currentState && currentState.scores) || {};
+      const targetEntry = scores[newGMKey];
+      const fallbackName = (targetEntry && targetEntry.name) || newGMKey;
+      runTransaction(gameSubRef(`scores/${newGMKey}`), (existing) => {
+        if (existing === null) {
+          return { name: fallbackName, score: 1 };
+        }
+        return { name: existing.name || fallbackName, score: (existing.score || 0) + 1 };
+      }).catch(() => {});
+    }
+
     becomeGMBtn.addEventListener("click", () => {
       if (!playerName) return;
       const myKey = sanitizeKey(playerName);
-      update(liveRef, { currentGM: myKey, updatedAt: Date.now() });
+      const prevGM = currentState && currentState.currentGM ? currentState.currentGM : null;
+      assignGMWithBonus(myKey, prevGM);
     });
 
     function openGMPicker() {
@@ -2575,7 +2596,8 @@
           btn.appendChild(badge);
           btn.addEventListener("click", () => {
             gmPickerBackdrop.classList.add("hidden");
-            update(liveRef, { currentGM: key, updatedAt: Date.now() });
+            const prevGM = currentState && currentState.currentGM ? currentState.currentGM : null;
+            assignGMWithBonus(key, prevGM);
           });
           gmPickerList.appendChild(btn);
         });
@@ -2654,7 +2676,7 @@
       });
       update(liveRef, { [`activeSessions/${key}`]: sessionId, updatedAt: Date.now() });
       if (urlRequestsGM && !(currentState && currentState.currentGM)) {
-        update(liveRef, { currentGM: key, updatedAt: Date.now() });
+        assignGMWithBonus(key, null);
       }
       applyRoleUI(currentState ? currentState.currentGM : null);
     }
@@ -3333,6 +3355,11 @@
     }
 
     function renderState(state) {
+      if (state && state.status === "ended" && !isGameMaster) {
+        showStartScreen();
+        showStatus("Game Master started a new lobby.");
+        return;
+      }
       const currentGMKey = state && state.currentGM ? state.currentGM : null;
       applyRoleUI(currentGMKey);
 
@@ -3755,7 +3782,7 @@
 
     newGameBtn.addEventListener("click", () => {
       if (!isGameMaster) return;
-      if (!confirm("Start a new game? This keeps the current players & GM, resets all scores to 0, clears challenges, buzzer & responses, and reshuffles the deck.")) {
+      if (!confirm("Start a new game and return to the Lobby? Previous game scores stay saved under this room code, and a fresh lobby opens for the next round.")) {
         return;
       }
 
@@ -3766,42 +3793,29 @@
       updatePoolInfo();
       updatePrevBtnState();
 
-      const updates = {
-        cardIndex: -1,
-        deck: "",
-        revealed: false,
-        lastPeek: null,
-        buzzer: null,
-        selectedChoice: null,
-        eliminatedChoices: [],
-        lockedOutPlayers: null,
-        showChoices: true,
-        timerEndAt: 0,
-        timerPausedRemainingMs: 0,
-        timerDurationMs: 0,
-        correctTs: null,
-        wrongTs: null,
-        responses: null,
-        challengesUsed: null,
-        activeChallenge: null,
-        cardHistory: null,
-        historyCursor: -1,
-        [`deckPools/${sanitizeKey(poolName)}`]: deckPools[poolName],
-        updatedAt: Date.now()
-      };
-
-      const scores = currentState.scores || {};
-      Object.keys(scores).forEach(k => {
-        updates[`scores/${k}/score`] = 0;
-      });
-
       freeResponseInput.value = "";
       freeResponseStatusEl.textContent = "";
-      update(liveRef, updates).then(() => {
-        showStatus(`New game started! Scores reset and "${poolName}" reshuffled.`);
-      }).catch(err => {
-        showStatus("Firebase write error: " + err.message);
-      });
+
+      const finishToLobby = () => {
+        update(lobbyRef, {
+          activeGameCode: null,
+          lastEndedAt: Date.now()
+        }).catch(() => {});
+        showStartScreen();
+        showStatus("Returned to Lobby for a new game.");
+      };
+
+      if (liveRef) {
+        update(liveRef, {
+          status: "ended",
+          timerEndAt: 0,
+          timerPausedRemainingMs: 0,
+          timerDurationMs: 0,
+          updatedAt: Date.now()
+        }).then(finishToLobby).catch(finishToLobby);
+      } else {
+        finishToLobby();
+      }
     });
 
     resetDeckBtn.addEventListener("click", () => {
@@ -3971,7 +3985,7 @@
       const scores = {};
       const activeSessions = {};
       entries.forEach(([k, v]) => {
-        scores[k] = { name: v.name, score: 0 };
+        scores[k] = { name: v.name, score: k === randomGMKey ? 1 : 0 };
         if (v.sessionId) activeSessions[k] = v.sessionId;
       });
 
