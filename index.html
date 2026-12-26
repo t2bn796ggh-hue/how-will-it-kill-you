@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -3915,7 +3916,9 @@
           if (ldActive) {
             return false;
           }
-          return isGameMaster || !!val.revealed;
+          if (isGameMaster) return true;
+          // Non-GM players must wait for explicit GM reveal on both text and artwork submissions
+          return !!val.revealed;
         })
         .sort((a, b) => {
           const ldSort = currentState && currentState.liveDraw ? currentState.liveDraw : null;
@@ -4579,7 +4582,7 @@
       const responses = (currentState && currentState.responses) || {};
       const updates = {};
       Object.keys(responses).forEach(k => {
-        if (responses[k] && typeof responses[k].text === "string") {
+        if (responses[k] && (typeof responses[k].text === "string" || typeof responses[k].imageData === "string")) {
           updates[`${k}/revealed`] = true;
         }
       });
@@ -5056,7 +5059,7 @@
       };
       // Auto-reveal all free responses when opening the vote
       Object.keys(responses).forEach(k => {
-        if (responses[k] && typeof responses[k].text === "string") {
+        if (responses[k] && (typeof responses[k].text === "string" || typeof responses[k].imageData === "string")) {
           updates[`responses/${k}/revealed`] = true;
         }
       });
@@ -5094,7 +5097,7 @@
 
       const responses = (currentState && currentState.responses) || {};
       const entries = Object.entries(responses)
-        .filter(([, v]) => v && typeof v.text === "string")
+        .filter(([, v]) => v && (typeof v.text === "string" || typeof v.imageData === "string"))
         .sort((a, b) => (a[1].ts || 0) - (b[1].ts || 0));
       const { awards } = computeMedalAwards(entries, votePhase.ballots || {});
 
