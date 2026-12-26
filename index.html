@@ -2059,6 +2059,65 @@
       opacity: 0.55;
       cursor: not-allowed;
     }
+
+    .live-draw-stage {
+      background: linear-gradient(160deg, rgba(15, 32, 56, 0.96), rgba(10, 21, 38, 0.99));
+      border: 2px solid #f59e0b;
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+    }
+
+    .live-draw-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: #fde68a;
+    }
+
+    .live-draw-pill {
+      background: rgba(239, 68, 68, 0.25);
+      border: 1px solid rgba(252, 165, 165, 0.7);
+      color: #fecaca;
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    #liveWatchCanvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 4 / 3;
+      background: #ffffff;
+      border-radius: 10px;
+      border: 1.5px solid #475569;
+    }
+
+    .live-draw-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      flex-wrap: wrap;
+    }
+
+    .fr-input.locked-guess {
+      opacity: 0.75;
+      background: #1e293b;
+      border-color: #10b981;
+    }
   </style>
 </head>
 <body>
@@ -2148,6 +2207,7 @@
       <div id="gmControls" class="card-gm-tabs hidden">
         <button id="prevBtn" class="action-btn" disabled>◀ Prev</button>
         <button id="drawBtn" class="action-btn" disabled>Next ▶</button>
+        <button id="drawLiveBtn" type="button" class="action-btn" title="Pick a player to Draw Live (60s)" aria-label="Draw Live">🖍️</button>
         <button id="revealBtn" class="action-btn" disabled>Reveal</button>
       </div>
       <div class="card-body-scroll" style="display:flex;flex-direction:column;gap:12px;">
@@ -2183,6 +2243,19 @@
 
     </main>
 
+
+    <!-- Shared: Live Draw Watch Stage (visible to watchers & GM while Draw Live is active) -->
+    <section id="liveDrawStage" class="live-draw-stage hidden">
+      <div class="live-draw-header">
+        <span id="liveDrawTitle">🖍️ Live Draw</span>
+        <span id="liveDrawCountdown" class="live-draw-pill">60s</span>
+      </div>
+      <canvas id="liveWatchCanvas" width="400" height="300"></canvas>
+      <div class="live-draw-meta">
+        <span id="liveDrawProgress">Guesses: 0 / 0</span>
+        <button id="endDrawLiveBtn" type="button" class="clear-buzz-btn hidden">End Round Now</button>
+      </div>
+    </section>
 
     <!-- Shared: Free Response Section (Players + Game Master type; GM sees all submissions) -->
     <section id="freeResponseBox" class="free-response">
@@ -2405,6 +2478,20 @@
         Pick a player to grant a challenge right now.
       </div>
       <div id="grantChallengeList" class="gm-picker-list"></div>
+    </div>
+  </div>
+
+  <!-- Draw Live Drawer Picker Modal (GM only) -->
+  <div id="drawLivePickerBackdrop" class="gm-picker-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="drawLivePickerTitle">
+    <div class="gm-picker-modal">
+      <div class="gm-picker-header">
+        <span id="drawLivePickerTitle">🖍️ Pick Live Drawer (60s)</span>
+        <button id="drawLivePickerCloseBtn" class="gm-picker-close" aria-label="Close">×</button>
+      </div>
+      <div class="switch-modal-body" style="font-size:0.84rem;color:#cbd5e1;">
+        Everyone else watches live and logs a locked guess. Your guesses stay hidden from you until the round ends.
+      </div>
+      <div id="drawLivePickerList" class="gm-picker-list"></div>
     </div>
   </div>
 
@@ -3185,21 +3272,50 @@
     function submitFreeResponse() {
       const text = freeResponseInput.value.trim();
       if (!text) return;
-      if (!isGameMaster && !playerName) {
+      const authorName = playerName || (isGameMaster ? "Game Master" : "");
+      if (!authorName) {
         freeResponseStatusEl.textContent = "Enter your name above first to send a response.";
         return;
       }
-      const authorName = playerName;
-      const key = sanitizeKey(playerName);
+      const key = sanitizeKey(authorName);
+      const liveDraw = currentState && currentState.liveDraw ? currentState.liveDraw : null;
+      const isDrawLiveActive = !!(liveDraw && liveDraw.active && Date.now() < (liveDraw.endsAt || 0));
 
-      set(gameSubRef(`responses/${key}`), {
+      if (isDrawLiveActive && liveDraw.drawerKey === key) {
+        freeResponseStatusEl.textContent = "You are the live drawer this round!";
+        return;
+      }
+
+      if (isDrawLiveActive && liveDraw.guesses && liveDraw.guesses[key]) {
+        freeResponseStatusEl.textContent = "Your guess is already locked for this Draw Live round.";
+        return;
+      }
+
+      const payload = {
         name: authorName,
         text,
         isGM: isGameMaster,
-        revealed: false,
+        revealed: !isDrawLiveActive,
         ts: Date.now()
-      }).then(() => {
-        freeResponseStatusEl.textContent = "Response sent!";
+      };
+
+      const writePromise = isDrawLiveActive
+        ? Promise.all([
+            set(gameSubRef(`responses/${key}`), payload),
+            set(gameSubRef(`liveDraw/guesses/${key}`), { name: authorName, text, ts: Date.now() })
+          ])
+        : set(gameSubRef(`responses/${key}`), payload);
+
+      writePromise.then(() => {
+        if (isDrawLiveActive) {
+          freeResponseInput.disabled = true;
+          submitResponseBtn.disabled = true;
+          freeResponseInput.classList.add("locked-guess");
+          freeResponseStatusEl.textContent = "Guess locked! Waiting for round to finish...";
+          checkDrawLiveEarlyEnd();
+        } else {
+          freeResponseStatusEl.textContent = "Response sent!";
+        }
       }).catch(err => {
         freeResponseStatusEl.textContent = "Error sending response: " + err.message;
       });
@@ -3678,7 +3794,11 @@
       const entries = Object.entries(responses || {})
         .filter(([, val]) => {
           if (!val || (typeof val.text !== "string" && typeof val.imageData !== "string")) return false;
-          // GM sees everything; players only see responses that have been revealed
+          const ld = currentState && currentState.liveDraw ? currentState.liveDraw : null;
+          const ldActive = !!(ld && ld.active && Date.now() < (ld.endsAt || 0));
+          if (ldActive) {
+            return false;
+          }
           return isGameMaster || !!val.revealed;
         })
         .sort((a, b) => {
@@ -3996,7 +4116,10 @@
         freeResponseStatusEl.textContent = "";
       }
 
-      // Render Game Master's live list of all submitted free responses
+      // Sync Draw Live stage, countdown, guess-lock, and early-end check
+      syncDrawLiveUI(state);
+
+            // Render Game Master's live list of all submitted free responses
       renderResponses(responses);
 
       // Sync Vote modal & banner for everyone (GM and all players)
@@ -5249,14 +5372,19 @@
           const caption = (drawCaptionInput ? drawCaptionInput.value : "").trim();
           const key = sanitizeKey(authorName);
 
+          const ldNow = currentState && currentState.liveDraw ? currentState.liveDraw : null;
+          const isLiveDrawerSubmit = !!(ldNow && ldNow.active && ldNow.drawerKey === key);
           await set(gameSubRef(`responses/${key}`), {
             name: authorName,
-            text: caption,
+            text: caption || (isLiveDrawerSubmit ? "Live Artwork" : ""),
             imageData,
             isGM: isGameMaster,
-            revealed: false,
+            revealed: !isLiveDrawerSubmit,
             ts: Date.now()
           });
+          if (isLiveDrawerSubmit) {
+            await update(gameSubRef("liveDraw"), { strokes: drawStrokes, submittedAt: Date.now() });
+          }
 
           drawStrokes = [];
           if (drawCaptionInput) drawCaptionInput.value = "";
@@ -5270,6 +5398,277 @@
           drawStatus.textContent = "Error sending artwork: " + err.message;
           submitArtworkBtn.disabled = false;
         }
+      });
+    }
+
+    // Draw Live (GM picks drawer -> 60s timer -> locked guesses -> hidden from GM until end)
+    const drawLiveBtn = document.getElementById("drawLiveBtn");
+    const drawLivePickerBackdrop = document.getElementById("drawLivePickerBackdrop");
+    const drawLivePickerCloseBtn = document.getElementById("drawLivePickerCloseBtn");
+    const drawLivePickerList = document.getElementById("drawLivePickerList");
+    const liveDrawStage = document.getElementById("liveDrawStage");
+    const liveDrawTitle = document.getElementById("liveDrawTitle");
+    const liveDrawCountdown = document.getElementById("liveDrawCountdown");
+    const liveDrawProgress = document.getElementById("liveDrawProgress");
+    const endDrawLiveBtn = document.getElementById("endDrawLiveBtn");
+    const liveWatchCanvas = document.getElementById("liveWatchCanvas");
+    const liveWatchCtx = liveWatchCanvas ? liveWatchCanvas.getContext("2d") : null;
+
+    let liveDrawInterval = null;
+    let liveDrawSyncTimer = null;
+    let isDrawingLiveDrawer = false;
+    let lastLiveDrawRoundId = null;
+
+    function drawStrokesToContext(ctx, canvas, strokes) {
+      if (!ctx || !canvas) return;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      (strokes || []).forEach((stroke) => {
+        if (!stroke || !Array.isArray(stroke.points) || stroke.points.length === 0) return;
+        ctx.strokeStyle = stroke.eraser ? "#ffffff" : (stroke.color || "#0f172a");
+        ctx.lineWidth = stroke.size || 4;
+        ctx.beginPath();
+        ctx.moveTo(stroke.points[0].x, stroke.points[0].y);
+        for (let i = 1; i < stroke.points.length; i++) {
+          ctx.lineTo(stroke.points[i].x, stroke.points[i].y);
+        }
+        if (stroke.points.length === 1) {
+          ctx.lineTo(stroke.points[0].x + 0.1, stroke.points[0].y + 0.1);
+        }
+        ctx.stroke();
+      });
+    }
+
+    function scheduleLiveDrawSync() {
+      if (!isDrawingLiveDrawer || !liveRef) return;
+      if (liveDrawSyncTimer) return;
+      liveDrawSyncTimer = setTimeout(() => {
+        liveDrawSyncTimer = null;
+        const compactStrokes = drawStrokes.slice(-80).map((s) => ({
+          color: s.color,
+          size: s.size,
+          eraser: !!s.eraser,
+          points: (s.points || []).filter((_, idx) => idx % 2 === 0 || idx === s.points.length - 1)
+        }));
+        update(gameSubRef("liveDraw"), {
+          strokes: compactStrokes,
+          updatedAt: Date.now()
+        }).catch(() => {});
+      }, 120);
+    }
+
+    function finishDrawLiveRound(reasonLabel = "Round complete!") {
+      if (!liveRef) return;
+      const ld = currentState && currentState.liveDraw ? currentState.liveDraw : null;
+      if (!ld || !ld.active) return;
+
+      const responses = (currentState && currentState.responses) || {};
+      const updates = {
+        "liveDraw/active": false,
+        "liveDraw/endedAt": Date.now(),
+        "liveDraw/endReason": reasonLabel,
+        timerEndAt: 0,
+        timerPausedRemainingMs: 0,
+        timerDurationMs: 0,
+        updatedAt: Date.now()
+      };
+      Object.keys(responses).forEach((k) => {
+        if (responses[k]) updates[`responses/${k}/revealed`] = true;
+      });
+      update(liveRef, updates).then(() => {
+        stopTimerAudio();
+        showStatus(`🖍️ Draw Live ended (${reasonLabel}) — guesses revealed to GM!`);
+      }).catch(() => {});
+    }
+
+    function checkDrawLiveEarlyEnd() {
+      if (!liveRef) return;
+      const ld = currentState && currentState.liveDraw ? currentState.liveDraw : null;
+      if (!ld || !ld.active) return;
+      const scores = (currentState && currentState.scores) || {};
+      const expectedKeys = Object.keys(scores).filter((k) => k !== ld.drawerKey);
+      if (expectedKeys.length === 0) return;
+      const guesses = ld.guesses || {};
+      const allDone = expectedKeys.every((k) => !!guesses[k]);
+      if (allDone) {
+        finishDrawLiveRound("All players guessed");
+      }
+    }
+
+    function syncDrawLiveUI(state) {
+      const ld = state && state.liveDraw ? state.liveDraw : null;
+      if (liveDrawInterval) {
+        clearInterval(liveDrawInterval);
+        liveDrawInterval = null;
+      }
+
+      const myKey = playerName ? sanitizeKey(playerName) : (isGameMaster ? "_gm" : "");
+      const scores = (state && state.scores) || {};
+      const isActive = !!(ld && ld.active && Date.now() < (ld.endsAt || 0));
+
+      if (!ld || (!isActive && !ld.endedAt)) {
+        if (liveDrawStage) liveDrawStage.classList.add("hidden");
+        isDrawingLiveDrawer = false;
+        freeResponseInput.disabled = false;
+        submitResponseBtn.disabled = false;
+        freeResponseInput.classList.remove("locked-guess");
+        return;
+      }
+
+      if (ld.roundId && ld.roundId !== lastLiveDrawRoundId) {
+        lastLiveDrawRoundId = ld.roundId;
+        freeResponseInput.value = "";
+        freeResponseStatusEl.textContent = "";
+      }
+
+      const isDrawer = !!(myKey && ld.drawerKey === myKey);
+      const guesses = ld.guesses || {};
+      const expectedKeys = Object.keys(scores).filter((k) => k !== ld.drawerKey);
+      const submittedCount = expectedKeys.filter((k) => !!guesses[k]).length;
+
+      if (liveDrawStage) {
+        liveDrawStage.classList.toggle("hidden", !isActive);
+      }
+      if (endDrawLiveBtn) {
+        endDrawLiveBtn.classList.toggle("hidden", !isGameMaster || !isActive);
+      }
+
+      if (isActive) {
+        if (liveDrawTitle) {
+          liveDrawTitle.textContent = `🖍️ ${ld.drawerName || "Player"} is Drawing Live`;
+        }
+        if (liveDrawProgress) {
+          liveDrawProgress.textContent = `Guesses locked: ${submittedCount} / ${expectedKeys.length}`;
+        }
+        if (liveWatchCtx && liveWatchCanvas) {
+          drawStrokesToContext(liveWatchCtx, liveWatchCanvas, ld.strokes || []);
+        }
+
+        isDrawingLiveDrawer = isDrawer;
+        if (isDrawer && drawBackdrop && drawBackdrop.classList.contains("hidden")) {
+          drawStrokes = [];
+          redrawCanvas();
+          if (drawStatus) drawStatus.textContent = "You have 60 seconds! Tap Submit Artwork when finished.";
+          if (submitArtworkBtn) submitArtworkBtn.disabled = false;
+          drawBackdrop.classList.remove("hidden");
+          lockPageScrollForDraw();
+        }
+
+        const alreadyGuessed = !!(myKey && guesses[myKey]);
+        if (isDrawer) {
+          freeResponseInput.disabled = true;
+          submitResponseBtn.disabled = true;
+          freeResponseInput.placeholder = "You are drawing live...";
+          freeResponseInput.classList.remove("locked-guess");
+        } else if (alreadyGuessed) {
+          freeResponseInput.disabled = true;
+          submitResponseBtn.disabled = true;
+          freeResponseInput.classList.add("locked-guess");
+          freeResponseStatusEl.textContent = "Guess locked! Waiting for round to finish...";
+        } else {
+          freeResponseInput.disabled = false;
+          submitResponseBtn.disabled = false;
+          freeResponseInput.placeholder = "Type your guess for the live drawing...";
+          freeResponseInput.classList.remove("locked-guess");
+        }
+
+        const tickLive = () => {
+          const remMs = Math.max(0, (ld.endsAt || 0) - Date.now());
+          const secs = Math.ceil(remMs / 1000);
+          if (liveDrawCountdown) liveDrawCountdown.textContent = `${secs}s`;
+          if (remMs <= 0) {
+            clearInterval(liveDrawInterval);
+            liveDrawInterval = null;
+            if (isGameMaster || isDrawer) {
+              finishDrawLiveRound("60s timer expired");
+            }
+          }
+        };
+        tickLive();
+        liveDrawInterval = setInterval(tickLive, 250);
+        checkDrawLiveEarlyEnd();
+      } else {
+        isDrawingLiveDrawer = false;
+        freeResponseInput.disabled = false;
+        submitResponseBtn.disabled = false;
+        freeResponseInput.placeholder = isGameMaster ? "Type your Game Master response..." : "Type your response...";
+        freeResponseInput.classList.remove("locked-guess");
+        if (drawBackdrop && !drawBackdrop.classList.contains("hidden")) {
+          drawBackdrop.classList.add("hidden");
+          unlockPageScrollAfterDraw();
+        }
+      }
+    }
+
+    function openDrawLivePicker() {
+      if (!isGameMaster || !drawLivePickerBackdrop || !drawLivePickerList || !liveRef) return;
+      const scores = (currentState && currentState.scores) || {};
+      const entries = Object.entries(scores)
+        .filter(([, val]) => val && typeof val.name === "string")
+        .sort((a, b) => a[1].name.localeCompare(b[1].name, undefined, { sensitivity: "base" }));
+
+      drawLivePickerList.innerHTML = "";
+      if (entries.length === 0) {
+        drawLivePickerList.innerHTML = `<div class="gm-picker-empty">No players in the game yet.</div>`;
+      } else {
+        entries.forEach(([key, data]) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "gm-picker-item";
+          btn.innerHTML = `<span>${data.name}</span><span style="font-size:0.78rem;color:#fde68a;">🖍️ Start 60s</span>`;
+          btn.addEventListener("click", () => {
+            drawLivePickerBackdrop.classList.add("hidden");
+            const now = Date.now();
+            const endsAt = now + TIMER_60_MS;
+            const roundId = "ld_" + now;
+            update(liveRef, {
+              responses: null,
+              votePhase: null,
+              timerEndAt: endsAt,
+              timerPausedRemainingMs: 0,
+              timerDurationMs: TIMER_60_MS,
+              liveDraw: {
+                active: true,
+                roundId,
+                drawerKey: key,
+                drawerName: data.name,
+                startedAt: now,
+                endsAt,
+                strokes: [],
+                guesses: {}
+              },
+              updatedAt: now
+            }).then(() => {
+              showStatus(`🖍️ ${data.name} started a 60s Draw Live round!`);
+            }).catch((err) => showStatus("Draw Live error: " + err.message));
+          });
+          drawLivePickerList.appendChild(btn);
+        });
+      }
+      drawLivePickerBackdrop.classList.remove("hidden");
+    }
+
+    if (drawLiveBtn) drawLiveBtn.addEventListener("click", openDrawLivePicker);
+    if (drawLivePickerCloseBtn) drawLivePickerCloseBtn.addEventListener("click", () => drawLivePickerBackdrop.classList.add("hidden"));
+    if (drawLivePickerBackdrop) {
+      drawLivePickerBackdrop.addEventListener("click", (e) => {
+        if (e.target === drawLivePickerBackdrop) drawLivePickerBackdrop.classList.add("hidden");
+      });
+    }
+    if (endDrawLiveBtn) {
+      endDrawLiveBtn.addEventListener("click", () => {
+        if (isGameMaster) finishDrawLiveRound("Ended by GM");
+      });
+    }
+
+    if (drawCanvas) {
+      drawCanvas.addEventListener("pointermove", () => {
+        if (isDrawingLiveDrawer && currentStroke) scheduleLiveDrawSync();
+      });
+      drawCanvas.addEventListener("pointerup", () => {
+        if (isDrawingLiveDrawer) scheduleLiveDrawSync();
       });
     }
 
