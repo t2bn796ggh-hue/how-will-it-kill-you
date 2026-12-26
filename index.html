@@ -358,17 +358,28 @@
 
     /* Deck Selector (Round PNG badges + long-press modal) */
     .deck-bar {
-      display: grid;
-      grid-template-columns: repeat(var(--deck-cols, 6), minmax(0, 1fr));
+      display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      justify-items: center;
-      gap: 8px;
+      justify-content: center;
+      gap: 10px 12px;
+      width: 100%;
+    }
+
+    .deck-bar.two-row-grid {
+      display: grid;
+      grid-template-columns: repeat(var(--deck-cols, 6), max-content);
+      align-items: center;
+      justify-content: center;
+      gap: 10px 12px;
       width: 100%;
     }
 
     .deck-img-btn {
+      flex: 0 0 52px;
       width: 52px;
       height: 52px;
+      min-width: 52px;
       padding: 0;
       background: transparent;
       border: 2px solid transparent;
@@ -1483,8 +1494,10 @@
       font-size: 0.8rem;
     }
     body.desktop-mode .deck-img-btn {
+      flex: 0 0 44px;
       width: 44px;
       height: 44px;
+      min-width: 44px;
     }
 
     body.desktop-mode main.card {
@@ -3699,6 +3712,7 @@
       deckPillsEl.innerHTML = "";
       const allDecks = ["All Decks", ...decks];
       const cols = Math.max(1, Math.ceil(allDecks.length / 2));
+      deckPillsEl.classList.add("two-row-grid");
       deckPillsEl.style.setProperty("--deck-cols", String(cols));
       allDecks.forEach(deckName => {
         const btn = document.createElement("button");
