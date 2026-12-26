@@ -435,25 +435,25 @@
       transition: opacity 0.14s ease, transform 0.14s ease;
     }
 
-    .deck-img-btn:hover {
+    @media (hover: hover) and (pointer: fine) {
+      .deck-img-btn:hover {
+        z-index: 25;
+        transform: translateY(-6px) scale(2);
+      }
+
+      .deck-img-btn:hover::after {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0) scale(0.5);
+        transform-origin: top center;
+      }
+    }
+
+    .deck-img-btn:active {
       z-index: 25;
       transform: translateY(-6px) scale(2);
     }
 
-    .deck-img-btn:hover::after {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0) scale(0.5);
-      transform-origin: top center;
-    }
-
-    .deck-img-btn:active,
-    .deck-img-btn.tapped-zoom {
-      z-index: 25;
-      transform: translateY(-6px) scale(2);
-    }
-
-    .deck-img-btn:active::after,
-    .deck-img-btn.tapped-zoom::after {
+    .deck-img-btn:active::after {
       opacity: 1;
       transform: translateX(-50%) translateY(0) scale(0.5);
       transform-origin: top center;
@@ -3812,9 +3812,7 @@
             longPressTriggered = false;
             return;
           }
-          document.querySelectorAll("#deckPills .deck-img-btn.tapped-zoom").forEach(el => el.classList.remove("tapped-zoom"));
-          btn.classList.add("tapped-zoom");
-          setTimeout(() => btn.classList.remove("tapped-zoom"), 450);
+          btn.blur();
           selectDeckAndDraw(deckName);
         });
 
