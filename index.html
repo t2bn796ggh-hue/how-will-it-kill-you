@@ -940,7 +940,15 @@
 
     .fr-row {
       display: flex;
+      flex-direction: column;
       gap: 8px;
+    }
+
+    .fr-actions-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
     }
 
     .fr-input {
@@ -2336,9 +2344,11 @@
       </div>
       <div class="fr-row">
         <input id="freeResponseInput" class="fr-input" type="text" maxlength="200" placeholder="Type your response..." />
-        <button id="submitResponseBtn" class="fr-submit-btn">Send</button>
-        <button id="openDrawBtn" type="button" class="draw-trigger-btn" title="Open Pictionary drawing pad">🎨 Draw</button>
-        <button id="drawLiveBtn" type="button" class="draw-trigger-btn hidden" title="Pick a player to Draw Live (60s)" aria-label="Draw Live">🎨 Draw Live</button>
+        <div class="fr-actions-row">
+          <button id="submitResponseBtn" class="fr-submit-btn">Send</button>
+          <button id="openDrawBtn" type="button" class="draw-trigger-btn" title="Open Pictionary drawing pad">🎨 Draw</button>
+          <button id="drawLiveBtn" type="button" class="draw-trigger-btn hidden" title="Pick a player to Draw Live (60s)" aria-label="Draw Live">🎨 Draw Live</button>
+        </div>
       </div>
       <div id="freeResponseStatus" class="fr-status"></div>
       <div id="gmResponsesList" class="fr-list hidden">
