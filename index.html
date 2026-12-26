@@ -367,12 +367,14 @@
     }
 
     .deck-bar.two-row-grid {
+      position: relative;
       display: grid;
       grid-template-columns: repeat(var(--deck-cols, 6), max-content);
       align-items: center;
       justify-content: center;
       gap: 10px 12px;
       width: 100%;
+      overflow: visible;
     }
 
     .deck-img-btn {
@@ -406,12 +408,20 @@
       user-select: none;
     }
 
-    .deck-img-btn:hover {
-      transform: translateY(-1px) scale(1.06);
+    .deck-img-btn {
+      position: relative;
+      z-index: 1;
     }
 
-    .deck-img-btn:active {
-      transform: scale(0.94);
+    .deck-img-btn:hover {
+      z-index: 25;
+      transform: translateY(-6px) scale(2);
+    }
+
+    .deck-img-btn:active,
+    .deck-img-btn.tapped-zoom {
+      z-index: 25;
+      transform: translateY(-6px) scale(2);
     }
 
     .deck-img-btn.active {
@@ -3767,6 +3777,9 @@
             longPressTriggered = false;
             return;
           }
+          document.querySelectorAll("#deckPills .deck-img-btn.tapped-zoom").forEach(el => el.classList.remove("tapped-zoom"));
+          btn.classList.add("tapped-zoom");
+          setTimeout(() => btn.classList.remove("tapped-zoom"), 450);
           selectDeckAndDraw(deckName);
         });
 
