@@ -358,10 +358,10 @@
 
     /* Deck Selector (Round PNG badges + long-press modal) */
     .deck-bar {
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: repeat(var(--deck-cols, 6), minmax(0, 1fr));
       align-items: center;
-      justify-content: center;
+      justify-items: center;
       gap: 8px;
       width: 100%;
     }
@@ -969,7 +969,8 @@
       color: #fff;
       border: none;
       border-radius: 10px;
-      padding: 10px 16px;
+      padding: 10px 32px;
+      min-width: 120px;
       font-weight: 700;
       font-size: 0.9rem;
       cursor: pointer;
@@ -2334,8 +2335,8 @@
         <span>Free Response</span>
         <div class="fr-item-actions">
           <button id="revealAllResponsesBtn" class="link-btn hidden">Reveal All</button>
-          <button id="voteResponsesBtn" class="vote-trigger-btn hidden">🗳️ Vote</button>
           <button id="clearResponsesBtn" class="link-btn hidden">Clear Responses</button>
+          <button id="voteResponsesBtn" class="vote-trigger-btn hidden">🗳️ Vote</button>
         </div>
       </div>
       <div id="playerVoteBanner" class="hidden" style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:rgba(168,85,247,0.18);border:1px solid rgba(216,180,254,0.55);border-radius:10px;padding:8px 12px;font-size:0.84rem;color:#f3e8ff;">
@@ -3400,8 +3401,14 @@
     buzzBtn.addEventListener("click", () => {
       const buzzerName = playerName || (isGameMaster ? "Game Master" : "");
       if (!buzzerName || !currentState || currentState.cardIndex < 0) return;
+      const buzzKey = sanitizeKey(buzzerName);
       const lockedOut = (currentState && currentState.lockedOutPlayers) || {};
-      if (lockedOut[sanitizeKey(buzzerName)]) {
+      const peekLocked = (currentState && currentState.peekLockedOutGM) || {};
+      if (isGameMaster && peekLocked[buzzKey]) {
+        showStatus("You peeked at the answer on this card, so your buzzer is locked until the next card.");
+        return;
+      }
+      if (lockedOut[buzzKey]) {
         showStatus("You already missed on this card and cannot buzz in to steal.");
         return;
       }
@@ -3483,6 +3490,7 @@
 
       if (gmPeekUnobscured && currentState && currentState.cardIndex >= 0) {
         const peekId = `${currentState.cardIndex}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        const gmKey = playerName ? sanitizeKey(playerName) : (currentState.currentGM || "_gm");
         update(liveRef, {
           lastPeek: {
             id: peekId,
@@ -3490,6 +3498,7 @@
             cardIndex: currentState.cardIndex,
             at: Date.now()
           },
+          [`peekLockedOutGM/${gmKey}`]: true,
           updatedAt: Date.now()
         }).catch(err => {
           showStatus("Firebase write error: " + err.message);
@@ -3577,6 +3586,7 @@
         selectedChoice: null,
         eliminatedChoices: [],
         lockedOutPlayers: null,
+        peekLockedOutGM: null,
         showChoices: true,
         timerEndAt: 0,
         timerPausedRemainingMs: 0,
@@ -3687,7 +3697,10 @@
     function renderDeckButtons() {
       if (!isGameMaster || !deckPillsEl) return;
       deckPillsEl.innerHTML = "";
-      ["All Decks", ...decks].forEach(deckName => {
+      const allDecks = ["All Decks", ...decks];
+      const cols = Math.max(1, Math.ceil(allDecks.length / 2));
+      deckPillsEl.style.setProperty("--deck-cols", String(cols));
+      allDecks.forEach(deckName => {
         const btn = document.createElement("button");
         btn.className = "deck-img-btn" + (deckName === selectedDeck ? " active" : "");
         btn.dataset.deck = deckName;
@@ -4355,13 +4368,18 @@
         // Buzz Button state (Players + Game Master)
         const myBuzzName = playerName;
         const lockedOutMap = (state && state.lockedOutPlayers) || {};
-        const isLockedOut = !!(myBuzzName && lockedOutMap[sanitizeKey(myBuzzName)]);
+        const peekLockedMap = (state && state.peekLockedOutGM) || {};
+        const myBuzzKey = myBuzzName ? sanitizeKey(myBuzzName) : "";
+        const isPeekLockedGM = !!(isGameMaster && myBuzzKey && peekLockedMap[myBuzzKey]);
+        const isLockedOut = !!(myBuzzKey && (lockedOutMap[myBuzzKey] || isPeekLockedGM));
         if (!myBuzzName) {
           buzzBtn.disabled = true;
           buzzBtn.title = "Enter your name above to buzz";
         } else if (isLockedOut) {
           buzzBtn.disabled = true;
-          buzzBtn.title = "Locked out from stealing on this card";
+          buzzBtn.title = isPeekLockedGM
+            ? "Locked out for this card after peeking"
+            : "Locked out from stealing on this card";
         } else if (buzzer && buzzer.name) {
           buzzBtn.disabled = true;
           buzzBtn.title = buzzer.name === myBuzzName ? "You Buzzed In!" : `Locked (${buzzer.name})`;
