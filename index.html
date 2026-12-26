@@ -1925,6 +1925,140 @@
     }
     .grant-challenge-btn:hover { background: linear-gradient(135deg, #dc2626, #991b1b); }
     .grant-challenge-btn:active { transform: scale(0.96); }
+
+    body.draw-modal-open,
+    body.draw-modal-open.desktop-mode {
+      overflow: hidden !important;
+      height: 100vh !important;
+      touch-action: none !important;
+    }
+
+    .draw-trigger-btn {
+      background: linear-gradient(135deg, #d97706, #b45309);
+      color: #fffbeb;
+      border: 1px solid #fcd34d;
+      border-radius: 10px;
+      padding: 10px 13px;
+      font-weight: 800;
+      font-size: 0.88rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .draw-modal {
+      width: 100%;
+      max-width: 460px;
+      background: linear-gradient(160deg, rgba(15, 32, 56, 0.99), rgba(10, 21, 38, 0.99));
+      border: 2px solid #c99b49;
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 22px 52px rgba(0, 0, 0, 0.78);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 92vh;
+      overflow-y: auto;
+    }
+
+    .draw-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .draw-colors {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .draw-swatch {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .draw-swatch.active {
+      border-color: #fde68a;
+      box-shadow: 0 0 0 2px #0f172a, 0 0 0 4px #f59e0b;
+      transform: scale(1.08);
+    }
+
+    .draw-tools {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .draw-tool-btn {
+      background: #0f172a;
+      border: 1px solid #475569;
+      color: #e2e8f0;
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .draw-tool-btn.active {
+      background: rgba(245, 158, 11, 0.25);
+      border-color: #fbbf24;
+      color: #fef3c7;
+    }
+
+    .draw-canvas-wrap {
+      width: 100%;
+      background: #ffffff;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid #475569;
+    }
+
+    #drawCanvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 4 / 3;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .fr-item-image,
+    .vote-entry-image {
+      width: 100%;
+      max-height: 210px;
+      object-fit: contain;
+      background: #ffffff;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      margin-top: 2px;
+    }
+
+    .submit-artwork-btn {
+      width: 100%;
+      background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+      color: #ffffff;
+      border: 1.5px solid #86efac;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 0.96rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(34, 197, 94, 0.35);
+    }
+
+    .submit-artwork-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
   </style>
 </head>
 <body>
@@ -2067,6 +2201,7 @@
       <div class="fr-row">
         <input id="freeResponseInput" class="fr-input" type="text" maxlength="200" placeholder="Type your response..." />
         <button id="submitResponseBtn" class="fr-submit-btn">Send</button>
+        <button id="openDrawBtn" type="button" class="draw-trigger-btn" title="Open Pictionary drawing pad">🎨 Draw</button>
       </div>
       <div id="freeResponseStatus" class="fr-status"></div>
       <div id="gmResponsesList" class="fr-list hidden">
@@ -2221,6 +2356,41 @@
       <div class="switch-modal-actions">
         <button id="submitClueBtn" type="button" class="switch-allow-btn">Send for Review</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Pictionary Drawing Modal (scroll stays locked until Submit Artwork) -->
+  <div id="drawBackdrop" class="gm-picker-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="drawModalTitle">
+    <div class="draw-modal">
+      <div class="gm-picker-header">
+        <span id="drawModalTitle">🎨 Draw Your Clue</span>
+      </div>
+      <div class="switch-modal-body" style="font-size:0.8rem;color:#cbd5e1;">
+        Sketch your answer below. Page scrolling is locked until you tap <strong>Submit Artwork</strong>.
+      </div>
+      <div class="draw-toolbar">
+        <div class="draw-colors" aria-label="Colors">
+          <button type="button" class="draw-swatch active" data-color="#0f172a" style="background:#0f172a;" title="Black"></button>
+          <button type="button" class="draw-swatch" data-color="#dc2626" style="background:#dc2626;" title="Red"></button>
+          <button type="button" class="draw-swatch" data-color="#2563eb" style="background:#2563eb;" title="Blue"></button>
+          <button type="button" class="draw-swatch" data-color="#16a34a" style="background:#16a34a;" title="Green"></button>
+          <button type="button" class="draw-swatch" data-color="#d97706" style="background:#d97706;" title="Amber"></button>
+          <button type="button" class="draw-swatch" data-color="#9333ea" style="background:#9333ea;" title="Purple"></button>
+        </div>
+        <div class="draw-tools">
+          <button type="button" id="brushThinBtn" class="draw-tool-btn active" data-size="4">Thin</button>
+          <button type="button" id="brushThickBtn" class="draw-tool-btn" data-size="10">Thick</button>
+          <button type="button" id="eraserBtn" class="draw-tool-btn">Eraser</button>
+          <button type="button" id="undoDrawBtn" class="draw-tool-btn">Undo</button>
+          <button type="button" id="clearDrawBtn" class="draw-tool-btn">Clear</button>
+        </div>
+      </div>
+      <div class="draw-canvas-wrap">
+        <canvas id="drawCanvas" width="400" height="300"></canvas>
+      </div>
+      <input id="drawCaptionInput" class="fr-input" type="text" maxlength="100" placeholder="Optional caption (e.g. a guess or title)..." />
+      <div id="drawStatus" class="fr-status"></div>
+      <button id="submitArtworkBtn" type="button" class="submit-artwork-btn">Submit Artwork</button>
     </div>
   </div>
 
@@ -3507,7 +3677,7 @@
     function renderResponses(responses) {
       const entries = Object.entries(responses || {})
         .filter(([, val]) => {
-          if (!val || typeof val.text !== "string") return false;
+          if (!val || (typeof val.text !== "string" && typeof val.imageData !== "string")) return false;
           // GM sees everything; players only see responses that have been revealed
           return isGameMaster || !!val.revealed;
         })
@@ -3572,10 +3742,17 @@
 
         const body = document.createElement("div");
         body.className = "fr-item-text";
-        body.textContent = data.text;
+        body.textContent = data.text || (data.imageData ? "Artwork submission" : "");
 
         item.appendChild(meta);
         item.appendChild(body);
+        if (data.imageData && typeof data.imageData === "string" && data.imageData.startsWith("data:image/")) {
+          const img = document.createElement("img");
+          img.className = "fr-item-image";
+          img.src = data.imageData;
+          img.alt = `${data.name || "Player"} drawing`;
+          item.appendChild(img);
+        }
         gmResponsesListEl.appendChild(item);
       });
     }
@@ -4513,7 +4690,7 @@
       const votePhase = state && state.votePhase ? state.votePhase : null;
       const responses = (state && state.responses) || {};
       const entries = Object.entries(responses)
-        .filter(([, v]) => v && typeof v.text === "string")
+        .filter(([, v]) => v && (typeof v.text === "string" || typeof v.imageData === "string"))
         .sort((a, b) => (a[1].ts || 0) - (b[1].ts || 0));
 
       const voterKey = playerName ? sanitizeKey(playerName) : (isGameMaster ? "_gm" : "");
@@ -4540,7 +4717,7 @@
 
           const text = document.createElement("div");
           text.className = "vote-entry-text";
-          text.textContent = data.text;
+          text.textContent = data.text || (data.imageData ? "Artwork submission" : "");
 
           const btns = document.createElement("div");
           btns.className = "vote-rank-btns";
@@ -4569,6 +4746,13 @@
 
           row.appendChild(author);
           row.appendChild(text);
+          if (data.imageData && typeof data.imageData === "string" && data.imageData.startsWith("data:image/")) {
+            const img = document.createElement("img");
+            img.className = "vote-entry-image";
+            img.src = data.imageData;
+            img.alt = `${data.name || "Player"} drawing`;
+            row.appendChild(img);
+          }
           row.appendChild(btns);
           voteEntriesList.appendChild(row);
         });
@@ -4884,6 +5068,208 @@
     if (grantChallengeBackdrop) {
       grantChallengeBackdrop.addEventListener("click", (e) => {
         if (e.target === grantChallengeBackdrop) grantChallengeBackdrop.classList.add("hidden");
+      });
+    }
+
+    // Pictionary Drawing Modal (scroll stays locked until Submit Artwork)
+    const openDrawBtn = document.getElementById("openDrawBtn");
+    const drawBackdrop = document.getElementById("drawBackdrop");
+    const drawCanvas = document.getElementById("drawCanvas");
+    const drawCaptionInput = document.getElementById("drawCaptionInput");
+    const drawStatus = document.getElementById("drawStatus");
+    const submitArtworkBtn = document.getElementById("submitArtworkBtn");
+    const undoDrawBtn = document.getElementById("undoDrawBtn");
+    const clearDrawBtn = document.getElementById("clearDrawBtn");
+    const eraserBtn = document.getElementById("eraserBtn");
+    const brushThinBtn = document.getElementById("brushThinBtn");
+    const brushThickBtn = document.getElementById("brushThickBtn");
+    const drawCtx = drawCanvas ? drawCanvas.getContext("2d") : null;
+
+    let drawStrokes = [];
+    let currentStroke = null;
+    let drawColor = "#0f172a";
+    let drawSize = 4;
+    let isEraser = false;
+    let savedScrollY = 0;
+
+    function lockPageScrollForDraw() {
+      savedScrollY = window.scrollY || window.pageYOffset || 0;
+      document.body.classList.add("draw-modal-open");
+      document.body.style.position = "fixed";
+      document.body.style.top = `-${savedScrollY}px`;
+      document.body.style.left = "0";
+      document.body.style.right = "0";
+      document.body.style.width = "100%";
+    }
+
+    function unlockPageScrollAfterDraw() {
+      document.body.classList.remove("draw-modal-open");
+      document.body.style.position = "";
+      document.body.style.top = "";
+      document.body.style.left = "";
+      document.body.style.right = "";
+      document.body.style.width = "";
+      window.scrollTo(0, savedScrollY);
+    }
+
+    function redrawCanvas() {
+      if (!drawCtx || !drawCanvas) return;
+      drawCtx.fillStyle = "#ffffff";
+      drawCtx.fillRect(0, 0, drawCanvas.width, drawCanvas.height);
+      drawCtx.lineCap = "round";
+      drawCtx.lineJoin = "round";
+
+      drawStrokes.forEach((stroke) => {
+        if (!stroke || !Array.isArray(stroke.points) || stroke.points.length === 0) return;
+        drawCtx.strokeStyle = stroke.eraser ? "#ffffff" : stroke.color;
+        drawCtx.lineWidth = stroke.size;
+        drawCtx.beginPath();
+        drawCtx.moveTo(stroke.points[0].x, stroke.points[0].y);
+        for (let i = 1; i < stroke.points.length; i++) {
+          drawCtx.lineTo(stroke.points[i].x, stroke.points[i].y);
+        }
+        if (stroke.points.length === 1) {
+          drawCtx.lineTo(stroke.points[0].x + 0.1, stroke.points[0].y + 0.1);
+        }
+        drawCtx.stroke();
+      });
+    }
+
+    function getCanvasPoint(e) {
+      const rect = drawCanvas.getBoundingClientRect();
+      const scaleX = drawCanvas.width / (rect.width || 1);
+      const scaleY = drawCanvas.height / (rect.height || 1);
+      return {
+        x: (e.clientX - rect.left) * scaleX,
+        y: (e.clientY - rect.top) * scaleY
+      };
+    }
+
+    if (drawCanvas && drawCtx) {
+      redrawCanvas();
+      drawCanvas.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        drawCanvas.setPointerCapture(e.pointerId);
+        const pt = getCanvasPoint(e);
+        currentStroke = { color: drawColor, size: drawSize, eraser: isEraser, points: [pt] };
+        drawStrokes.push(currentStroke);
+        redrawCanvas();
+      });
+      drawCanvas.addEventListener("pointermove", (e) => {
+        if (!currentStroke) return;
+        e.preventDefault();
+        currentStroke.points.push(getCanvasPoint(e));
+        redrawCanvas();
+      });
+      const finishStroke = () => { currentStroke = null; };
+      drawCanvas.addEventListener("pointerup", finishStroke);
+      drawCanvas.addEventListener("pointercancel", finishStroke);
+    }
+
+    document.querySelectorAll(".draw-swatch").forEach((swatch) => {
+      swatch.addEventListener("click", () => {
+        drawColor = swatch.dataset.color || "#0f172a";
+        isEraser = false;
+        if (eraserBtn) eraserBtn.classList.remove("active");
+        document.querySelectorAll(".draw-swatch").forEach((s) => s.classList.toggle("active", s === swatch));
+      });
+    });
+
+    [brushThinBtn, brushThickBtn].forEach((btn) => {
+      if (!btn) return;
+      btn.addEventListener("click", () => {
+        drawSize = Number(btn.dataset.size) || 4;
+        isEraser = false;
+        if (eraserBtn) eraserBtn.classList.remove("active");
+        if (brushThinBtn) brushThinBtn.classList.toggle("active", drawSize === 4);
+        if (brushThickBtn) brushThickBtn.classList.toggle("active", drawSize === 10);
+      });
+    });
+
+    if (eraserBtn) {
+      eraserBtn.addEventListener("click", () => {
+        isEraser = !isEraser;
+        eraserBtn.classList.toggle("active", isEraser);
+      });
+    }
+
+    if (undoDrawBtn) {
+      undoDrawBtn.addEventListener("click", () => {
+        drawStrokes.pop();
+        redrawCanvas();
+      });
+    }
+
+    if (clearDrawBtn) {
+      clearDrawBtn.addEventListener("click", () => {
+        drawStrokes = [];
+        redrawCanvas();
+      });
+    }
+
+    if (openDrawBtn && drawBackdrop) {
+      openDrawBtn.addEventListener("click", () => {
+        if (!isGameMaster && !playerName) {
+          freeResponseStatusEl.textContent = "Enter your name above first to draw.";
+          return;
+        }
+        drawStatus.style.color = "#93c5fd";
+        drawStatus.textContent = "";
+        submitArtworkBtn.disabled = false;
+        drawBackdrop.classList.remove("hidden");
+        lockPageScrollForDraw();
+      });
+    }
+
+    if (submitArtworkBtn && drawCanvas) {
+      submitArtworkBtn.addEventListener("click", async () => {
+        if (!liveRef) {
+          drawStatus.style.color = "#fca5a5";
+          drawStatus.textContent = "Join an active game room first.";
+          return;
+        }
+        const authorName = playerName || (isGameMaster ? "Game Master" : "");
+        if (!authorName) {
+          drawStatus.style.color = "#fca5a5";
+          drawStatus.textContent = "Enter your name first.";
+          return;
+        }
+        if (drawStrokes.length === 0) {
+          drawStatus.style.color = "#fca5a5";
+          drawStatus.textContent = "Draw something before submitting.";
+          return;
+        }
+
+        submitArtworkBtn.disabled = true;
+        drawStatus.style.color = "#93c5fd";
+        drawStatus.textContent = "Uploading artwork...";
+
+        try {
+          const imageData = drawCanvas.toDataURL("image/jpeg", 0.65);
+          const caption = (drawCaptionInput ? drawCaptionInput.value : "").trim();
+          const key = sanitizeKey(authorName);
+
+          await set(gameSubRef(`responses/${key}`), {
+            name: authorName,
+            text: caption,
+            imageData,
+            isGM: isGameMaster,
+            revealed: false,
+            ts: Date.now()
+          });
+
+          drawStrokes = [];
+          if (drawCaptionInput) drawCaptionInput.value = "";
+          redrawCanvas();
+          drawStatus.textContent = "";
+          drawBackdrop.classList.add("hidden");
+          unlockPageScrollAfterDraw();
+          freeResponseStatusEl.textContent = "Artwork sent!";
+        } catch (err) {
+          drawStatus.style.color = "#fca5a5";
+          drawStatus.textContent = "Error sending artwork: " + err.message;
+          submitArtworkBtn.disabled = false;
+        }
       });
     }
 
