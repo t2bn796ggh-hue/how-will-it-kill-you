@@ -5026,7 +5026,7 @@
         cardCounterEl.textContent = `#${state.cardIndex + 1}`;
 
         const ldActiveCard = !!(state.liveDraw && state.liveDraw.active && (state.liveDraw.cardIndex === undefined || state.liveDraw.cardIndex === state.cardIndex));
-        const isDrawLiveRound = !!(isDrawLiveCard(card) || ldActiveCard);
+        const isDrawLiveRound = !!(isDrawLiveCard(card) || ldActiveCard || (state.mode && String(state.mode).toLowerCase().replace(/[^a-z0-9]/g, "") === "drawlive"));
         const myKeyCard = playerName ? sanitizeKey(playerName) : (isGameMaster ? "_gm" : "");
         const isChosenDrawer = !!(ldActiveCard && myKeyCard && state.liveDraw.drawerKey === myKeyCard);
 
@@ -6395,12 +6395,16 @@
 
     function isDrawLiveCard(card) {
       if (!card) return false;
-      const explicit = (card.mode || "").toLowerCase().trim();
-      if (explicit === "draw_live" || explicit === "drawlive" || explicit === "live_draw" || explicit === "livedraw") {
+      const explicit = (card.mode || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      if (explicit === "drawlive" || explicit === "livedraw") {
         return true;
       }
       const deck = (card.deck || "").toLowerCase();
-      return deck.includes("draw live") || deck.includes("draw-live");
+      if (deck.includes("draw live") || deck.includes("draw-live")) {
+        return true;
+      }
+      const text = `${card.title || ""} ${card.prompt || ""}`.toLowerCase();
+      return text.includes("draw live") || text.includes("draw-live");
     }
 
     function maybeAutoArmDrawLiveCard(state, card) {
