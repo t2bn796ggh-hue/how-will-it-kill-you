@@ -6551,10 +6551,14 @@
       return (str || "").toLowerCase().replace(/[^a-z0-9]/g, "").trim();
     }
 
+    let lastGradedDrawLiveRoundId = null;
+
     function finishDrawLiveRound(reasonLabel = "Round complete!") {
       if (!liveRef) return;
       const ld = currentState && currentState.liveDraw ? currentState.liveDraw : null;
-      if (!ld || !ld.active) return;
+      if (!ld || !ld.active || ld.scored) return;
+      if (ld.roundId && ld.roundId === lastGradedDrawLiveRoundId) return;
+      lastGradedDrawLiveRoundId = ld.roundId || "graded";
 
       const responses = (currentState && currentState.responses) || {};
       const card = (currentState && currentState.cardIndex >= 0 && allCards[currentState.cardIndex]) || null;
@@ -6592,6 +6596,7 @@
 
       const updates = {
         "liveDraw/active": false,
+        "liveDraw/scored": true,
         "liveDraw/endedAt": Date.now(),
         "liveDraw/endReason": reasonLabel,
         "liveDraw/correctCount": correctKeys.length,
@@ -6614,9 +6619,9 @@
     }
 
     function checkDrawLiveEarlyEnd() {
-      if (!liveRef) return;
+      if (!isGameMaster || !liveRef) return;
       const ld = currentState && currentState.liveDraw ? currentState.liveDraw : null;
-      if (!ld || !ld.active) return;
+      if (!ld || !ld.active || ld.scored) return;
       const scores = (currentState && currentState.scores) || {};
       const expectedKeys = Object.keys(scores).filter((k) => k !== ld.drawerKey);
       if (expectedKeys.length === 0) return;
@@ -6647,11 +6652,11 @@
       if (!isGameMaster || !liveRef || !card || state.cardIndex < 0) return;
       if (!isDrawLiveCard(card)) return;
       const existingLd = state.liveDraw;
-      if (existingLd && existingLd.active && existingLd.cardIndex === state.cardIndex && existingLd.roundId) {
+      if (existingLd && existingLd.cardIndex === state.cardIndex && existingLd.roundId) {
         return;
       }
       const cursor = typeof state.historyCursor === "number" ? state.historyCursor : historyCursor;
-      const token = `${state.cardIndex}_${cursor}_${state.updatedAt || 0}`;
+      const token = `${state.cardIndex}_${cursor}`;
       if (token === lastAutoArmedCardToken) return;
 
       const scores = state.scores || {};
