@@ -3999,12 +3999,20 @@
     function drawNextCard() {
       if (!isGameMaster || !selectedDeck) return;
 
-      // If the GM stepped back with Previous Card, step forward through history first
+      // Only step forward through history if the next historical card matches selectedDeck
       if (historyCursor < cardHistory.length - 1) {
-        historyCursor++;
-        updatePrevBtnState();
-        pushCardToLive(cardHistory[historyCursor]);
-        return;
+        const candidateIdx = cardHistory[historyCursor + 1];
+        const candidateCard = allCards[candidateIdx];
+        if (
+          candidateCard &&
+          (normalizeDeckName(selectedDeck) === "all decks" ||
+            normalizeDeckName(candidateCard.deck) === normalizeDeckName(selectedDeck))
+        ) {
+          historyCursor++;
+          updatePrevBtnState();
+          pushCardToLive(candidateIdx);
+          return;
+        }
       }
 
       const targetDeck = normalizeDeckName(selectedDeck);
@@ -4032,7 +4040,7 @@
       historyCursor = cardHistory.length - 1;
       updatePoolInfo();
       updatePrevBtnState();
-      pushCardToLive(nextIndex, { [`deckPools/${sanitizeKey(selectedDeck)}`]: deckPools[selectedDeck] });
+      pushCardToLive(nextIndex);
     }
 
     function goPrevCard() {
@@ -4054,13 +4062,14 @@
     }
 
     function selectDeckAndDraw(deckName) {
+      const prevDeck = selectedDeck;
       selectedDeck = deckName;
       const targetDeck = normalizeDeckName(deckName);
       const pool = deckPools[selectedDeck];
       const hasMismatch = Array.isArray(pool) && pool.some(idx =>
         !allCards[idx] || (targetDeck !== "all decks" && normalizeDeckName(allCards[idx].deck) !== targetDeck)
       );
-      if (!Array.isArray(pool) || pool.length === 0 || hasMismatch) {
+      if (prevDeck !== deckName || !Array.isArray(pool) || pool.length === 0 || hasMismatch) {
         refillPool(selectedDeck);
       }
       document.querySelectorAll("#deckPills [data-deck], #deckPickerGrid [data-deck]").forEach(el => {
@@ -4621,21 +4630,8 @@
       if (state && typeof state.historyCursor === "number") {
         historyCursor = state.historyCursor;
       }
-      if (state && state.deckPools && selectedDeck) {
-        const poolKey = sanitizeKey(selectedDeck);
-        const remotePool = state.deckPools[poolKey];
-        if (Array.isArray(remotePool)) {
-          const target = normalizeDeckName(selectedDeck);
-          const validPool = remotePool.filter(idx =>
-            typeof idx === "number" &&
-            allCards[idx] &&
-            (target === "all decks" || normalizeDeckName(allCards[idx].deck) === target)
-          );
-          if (validPool.length > 0 || remotePool.length === 0) {
-            deckPools[selectedDeck] = validPool;
-          }
-        }
-      }
+      // Keep per-deck draw pools strictly local to this GM session so remote/stale
+      // pools cannot mix cards across categories.
       updatePrevBtnState();
       updatePoolInfo();
       if (isGameMaster && deckPillsEl && deckPillsEl.children.length === 0 && allCards.length > 0) {
