@@ -3980,6 +3980,7 @@
         wrongTs: null,
         responses: null,
         votePhase: null,
+        liveDraw: null,
         updatedAt: Date.now(),
         cardHistory,
         historyCursor,
@@ -4778,7 +4779,7 @@
         cardDeckEl.textContent = card.deck || "Card";
         cardCounterEl.textContent = `#${state.cardIndex + 1}`;
 
-        const ldActiveCard = state.liveDraw && state.liveDraw.active && state.liveDraw.cardIndex === state.cardIndex;
+        const ldActiveCard = !!(state.liveDraw && state.liveDraw.active && (state.liveDraw.cardIndex === undefined || state.liveDraw.cardIndex === state.cardIndex));
         const myKeyCard = playerName ? sanitizeKey(playerName) : (isGameMaster ? "_gm" : "");
         const isChosenDrawer = !!(ldActiveCard && myKeyCard && state.liveDraw.drawerKey === myKeyCard);
 
@@ -6139,35 +6140,48 @@
 
     let lastAutoArmedCardToken = null;
 
+    function isDrawLiveCard(card) {
+      if (!card) return false;
+      const explicit = (card.mode || "").toLowerCase().trim();
+      if (explicit === "draw_live" || explicit === "drawlive" || explicit === "live_draw" || explicit === "livedraw") {
+        return true;
+      }
+      const deck = (card.deck || "").toLowerCase();
+      return deck.includes("draw live") || deck.includes("draw-live");
+    }
+
     function maybeAutoArmDrawLiveCard(state, card) {
       if (!isGameMaster || !liveRef || !card || state.cardIndex < 0) return;
-      if (getCardMode(card) !== "draw_live") return;
+      if (!isDrawLiveCard(card)) return;
+      const existingLd = state.liveDraw;
+      if (existingLd && existingLd.active && existingLd.cardIndex === state.cardIndex && existingLd.roundId) {
+        return;
+      }
       const token = `${state.cardIndex}_${state.updatedAt || 0}`;
       if (token === lastAutoArmedCardToken) return;
-      const existingLd = state.liveDraw;
-      if (existingLd && existingLd.active && existingLd.cardIndex === state.cardIndex) return;
 
       const scores = state.scores || {};
       const gmKey = state.currentGM || "";
+      const myKey = playerName ? sanitizeKey(playerName) : gmKey;
       let candidateKeys = Object.keys(scores).filter((k) => k !== gmKey && scores[k] && scores[k].name);
       if (candidateKeys.length === 0) {
         candidateKeys = Object.keys(scores).filter((k) => scores[k] && scores[k].name);
       }
+      if (candidateKeys.length === 0 && myKey) {
+        candidateKeys = [myKey];
+      }
       if (candidateKeys.length === 0) return;
 
       const chosenKey = candidateKeys[Math.floor(Math.random() * candidateKeys.length)];
-      const chosenName = scores[chosenKey].name;
+      const chosenName = (scores[chosenKey] && scores[chosenKey].name) || playerName || "Game Master";
       const now = Date.now();
       const roundId = `ld_${state.cardIndex}_${now}`;
       const clueText = [card.title, card.prompt].filter(Boolean).join(" — ") || card.answer || "Draw the clue!";
 
       lastAutoArmedCardToken = token;
-      update(liveRef, {
-        responses: null,
-        votePhase: null,
-        timerEndAt: 0,
-        timerPausedRemainingMs: 0,
-        timerDurationMs: 0,
+      // Optimistically set local state so the chosen drawer's modal opens immediately
+      currentState = {
+        ...state,
         liveDraw: {
           active: true,
           roundId,
@@ -6180,11 +6194,23 @@
           endsAt: null,
           strokes: [],
           guesses: {}
-        },
+        }
+      };
+      syncDrawLiveUI(currentState);
+
+      update(liveRef, {
+        responses: null,
+        votePhase: null,
+        timerEndAt: 0,
+        timerPausedRemainingMs: 0,
+        timerDurationMs: 0,
+        liveDraw: currentState.liveDraw,
         updatedAt: now
       }).then(() => {
         showStatus(`🎲 ${chosenName} was chosen to Draw Live (timer starts on first stroke)!`);
-      }).catch(() => {});
+      }).catch((err) => {
+        showStatus("Draw Live auto-start error: " + err.message);
+      });
     }
 
     function syncDrawLiveUI(state) {
@@ -6258,10 +6284,6 @@
         if (isDrawer && drawBackdrop && drawBackdrop.classList.contains("hidden")) {
           drawStrokes = [];
           redrawCanvas();
-          if (secretBox && secretText && ld.secretClue) {
-            secretText.textContent = ld.secretClue;
-            secretBox.classList.remove("hidden");
-          }
           if (drawStatus) {
             drawStatus.textContent = waitingFirst
               ? "Draw your first stroke to start the 60-second timer!"
@@ -6270,7 +6292,8 @@
           if (submitArtworkBtn) submitArtworkBtn.disabled = false;
           drawBackdrop.classList.remove("hidden");
           lockPageScrollForDraw();
-        } else if (isDrawer && secretBox && secretText && ld.secretClue) {
+        }
+        if (isDrawer && secretBox && secretText && ld.secretClue) {
           secretText.textContent = ld.secretClue;
           secretBox.classList.remove("hidden");
         } else if (!isDrawer && secretBox) {
