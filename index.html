@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -4330,6 +4331,7 @@
         responses: null,
         votePhase: null,
         liveDraw: null,
+        lastAutoChoiceGrade: null,
         updatedAt: Date.now(),
         cardHistory,
         historyCursor,
@@ -4634,12 +4636,77 @@
 
         if (isMyTurn && !isEliminated && !selected) {
           btn.addEventListener("click", () => {
-            update(liveRef, {
-              selectedChoice: letter,
-              updatedAt: Date.now()
-            }).catch(err => {
-              showStatus("Firebase write error: " + err.message);
-            });
+            const cardIdx = state ? state.cardIndex : -1;
+            const autoGradedToken = `${cardIdx}_${buzzer.ts || 0}_${letter}`;
+            if (state && state.lastAutoChoiceGrade === autoGradedToken) return;
+
+            const ans = (card && card.answer ? card.answer : "").trim();
+            const ansUpper = ans.toUpperCase();
+            const optNorm = (optText || "").trim().toLowerCase();
+            const ansNorm = ans.toLowerCase();
+            const isCorrect =
+              ansUpper === letter ||
+              ansUpper.startsWith(letter + ")") ||
+              ansUpper.startsWith(letter + ".") ||
+              ansUpper.startsWith(letter + ":") ||
+              (ansNorm.length > 0 && optNorm === ansNorm);
+
+            const now = Date.now();
+            const bKey = sanitizeKey(buzzer.name);
+
+            if (isCorrect) {
+              stopTimerAudio();
+              lastTimerEndAt = 0;
+              runTransaction(gameSubRef(`scores/${bKey}`), (existing) => {
+                if (existing === null) return { name: buzzer.name, score: 1 };
+                return { name: existing.name || buzzer.name, score: (existing.score || 0) + 1 };
+              }).catch(() => {});
+
+              update(liveRef, {
+                selectedChoice: letter,
+                lastAutoChoiceGrade: autoGradedToken,
+                buzzer: null,
+                revealed: true,
+                correctTs: now,
+                timerEndAt: 0,
+                timerPausedRemainingMs: 0,
+                timerDurationMs: 0,
+                updatedAt: now
+              }).then(() => {
+                showStatus(`✅ ${buzzer.name} picked ${letter} — Correct (+1)!`);
+              }).catch(err => {
+                showStatus("Firebase write error: " + err.message);
+              });
+            } else {
+              const nextEliminated = Array.from(new Set([...eliminated, letter]));
+              const pausedMs = state && typeof state.timerPausedRemainingMs === "number"
+                ? state.timerPausedRemainingMs : 0;
+
+              runTransaction(gameSubRef(`scores/${bKey}`), (existing) => {
+                if (existing === null) return { name: buzzer.name, score: -1 };
+                return { name: existing.name || buzzer.name, score: (existing.score || 0) - 1 };
+              }).catch(() => {});
+
+              const wrongUpdates = {
+                selectedChoice: null,
+                eliminatedChoices: nextEliminated,
+                lastAutoChoiceGrade: autoGradedToken,
+                [`lockedOutPlayers/${bKey}`]: true,
+                buzzer: null,
+                wrongTs: now,
+                timerPausedRemainingMs: 0,
+                updatedAt: now
+              };
+              if (pausedMs > 0) {
+                wrongUpdates.timerEndAt = now + pausedMs;
+              }
+
+              update(liveRef, wrongUpdates).then(() => {
+                showStatus(`❌ ${buzzer.name} picked ${letter} (−1) — Steal open!`);
+              }).catch(err => {
+                showStatus("Firebase write error: " + err.message);
+              });
+            }
           });
         }
 
