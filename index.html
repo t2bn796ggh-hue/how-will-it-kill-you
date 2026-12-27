@@ -3934,10 +3934,15 @@
       return arr;
     }
 
+    function normalizeDeckName(name) {
+      return (name || "").trim().toLowerCase();
+    }
+
     function refillPool(deckName) {
+      const target = normalizeDeckName(deckName);
       const indices = [];
       allCards.forEach((c, idx) => {
-        if (deckName === "All Decks" || c.deck === deckName) {
+        if (target === "all decks" || normalizeDeckName(c.deck) === target) {
           indices.push(idx);
         }
       });
@@ -4002,10 +4007,27 @@
         return;
       }
 
-      if (!deckPools[selectedDeck] || deckPools[selectedDeck].length === 0) {
+      const targetDeck = normalizeDeckName(selectedDeck);
+      if (!Array.isArray(deckPools[selectedDeck]) || deckPools[selectedDeck].length === 0) {
         refillPool(selectedDeck);
       }
-      const nextIndex = deckPools[selectedDeck].pop();
+      let nextIndex = deckPools[selectedDeck].pop();
+      let safety = allCards.length + 5;
+      while (
+        safety-- > 0 &&
+        (nextIndex === undefined ||
+          !allCards[nextIndex] ||
+          (targetDeck !== "all decks" && normalizeDeckName(allCards[nextIndex].deck) !== targetDeck))
+      ) {
+        if (!deckPools[selectedDeck] || deckPools[selectedDeck].length === 0) {
+          refillPool(selectedDeck);
+        }
+        nextIndex = deckPools[selectedDeck].pop();
+      }
+      if (nextIndex === undefined || !allCards[nextIndex]) {
+        showStatus(`No cards found in deck "${selectedDeck}".`);
+        return;
+      }
       cardHistory.push(nextIndex);
       historyCursor = cardHistory.length - 1;
       updatePoolInfo();
@@ -4033,7 +4055,12 @@
 
     function selectDeckAndDraw(deckName) {
       selectedDeck = deckName;
-      if (!deckPools[selectedDeck] || deckPools[selectedDeck].length === 0) {
+      const targetDeck = normalizeDeckName(deckName);
+      const pool = deckPools[selectedDeck];
+      const hasMismatch = Array.isArray(pool) && pool.some(idx =>
+        !allCards[idx] || (targetDeck !== "all decks" && normalizeDeckName(allCards[idx].deck) !== targetDeck)
+      );
+      if (!Array.isArray(pool) || pool.length === 0 || hasMismatch) {
         refillPool(selectedDeck);
       }
       document.querySelectorAll("#deckPills [data-deck], #deckPickerGrid [data-deck]").forEach(el => {
@@ -4596,8 +4623,17 @@
       }
       if (state && state.deckPools && selectedDeck) {
         const poolKey = sanitizeKey(selectedDeck);
-        if (Array.isArray(state.deckPools[poolKey])) {
-          deckPools[selectedDeck] = [...state.deckPools[poolKey]];
+        const remotePool = state.deckPools[poolKey];
+        if (Array.isArray(remotePool)) {
+          const target = normalizeDeckName(selectedDeck);
+          const validPool = remotePool.filter(idx =>
+            typeof idx === "number" &&
+            allCards[idx] &&
+            (target === "all decks" || normalizeDeckName(allCards[idx].deck) === target)
+          );
+          if (validPool.length > 0 || remotePool.length === 0) {
+            deckPools[selectedDeck] = validPool;
+          }
         }
       }
       updatePrevBtnState();
@@ -5315,6 +5351,9 @@
         if (v.sessionId) activeSessions[k] = v.sessionId;
       });
 
+      deckPools = {};
+      cardHistory = [];
+      historyCursor = -1;
       const poolName = "All Decks";
       refillPool(poolName);
 
@@ -6506,7 +6545,8 @@
             mode: (r[10] || "").trim()
           }));
 
-        decks = [...new Set(allCards.map(c => c.deck))];
+        decks = [...new Set(allCards.map(c => c.deck).filter(Boolean))];
+        deckPools = {};
         selectedDeck = "All Decks";
         refillPool(selectedDeck);
 
