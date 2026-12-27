@@ -1347,25 +1347,75 @@
     .crown-gm-wrap {
       position: relative;
       display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
     }
     .crown-gm-btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 4px;
-      background: rgba(245, 158, 11, 0.22);
-      color: #fde68a;
-      border: 1px solid rgba(245, 158, 11, 0.65);
-      border-radius: 8px;
-      padding: 4px 10px;
-      height: 32px;
-      font-size: 1rem;
-      line-height: 1;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      background: rgba(15, 23, 42, 0.9);
+      border: 2px solid rgba(245, 158, 11, 0.75);
+      border-radius: 12px;
+      overflow: hidden;
       cursor: pointer;
-      transition: background 0.15s ease, transform 0.08s ease;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
     }
-    .crown-gm-btn:hover { background: rgba(245, 158, 11, 0.38); }
-    .crown-gm-btn:active { transform: scale(0.96); }
+    .crown-gm-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+    }
+    .crown-gm-btn:hover {
+      transform: scale(2);
+      border-color: #fde68a;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.7);
+      z-index: 40;
+    }
+    .crown-gm-btn:active { transform: scale(1.85); }
+    .gm-hover-menu {
+      position: absolute;
+      top: calc(100% + 26px);
+      left: 50%;
+      transform: translateX(-50%);
+      min-width: 225px;
+      background: linear-gradient(160deg, rgba(15, 32, 56, 0.99), rgba(10, 21, 38, 0.99));
+      border: 2px solid #c99b49;
+      border-radius: 14px;
+      padding: 8px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.78);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      z-index: 1350;
+    }
+    .gm-hover-item {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      color: #f8fafc;
+      border-radius: 10px;
+      padding: 8px 11px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: left;
+    }
+    .gm-hover-item:hover {
+      background: rgba(51, 65, 85, 0.9);
+      border-color: #c99b49;
+    }
     .gm-picker-backdrop {
       position: fixed;
       inset: 0;
@@ -2555,7 +2605,19 @@
       <div class="top-bar">
         <button id="backToLobbyBtn" class="lobby-return-btn hidden" title="Return to Start Screen / Lobby">Lobby</button>
         <button id="rulesBtn" class="rules-btn hidden" title="View game rules" aria-label="View game rules">📜 Rules</button>
-        <button id="crownGMBtn" class="crown-gm-btn hidden" title="Pick a new Game Master" aria-label="Pick a new Game Master">👑</button>
+        <div id="crownGmWrap" class="crown-gm-wrap hidden">
+          <button id="crownGMBtn" class="crown-gm-btn" title="Game Master Menu" aria-label="Game Master Menu">
+            <img src="./gmbutton.jpg" alt="Game Master" />
+          </button>
+          <div id="gmHoverMenu" class="gm-hover-menu hidden" role="menu" aria-label="Game Master Options">
+            <button id="gmHoverChooseGM" type="button" class="gm-hover-item" role="menuitem"><span>👑 Choose New GM</span></button>
+            <button id="gmHoverGrantChallenges" type="button" class="gm-hover-item" role="menuitem"><span>🥊 Grant Challenges</span></button>
+            <button id="gmHoverResetChallenges" type="button" class="gm-hover-item" role="menuitem"><span>🚩 Reset Challenges</span></button>
+            <button id="gmHoverChangeLayout" type="button" class="gm-hover-item" role="menuitem"><span>🖥️ Change Layout</span></button>
+            <button id="gmHoverShuffleDecks" type="button" class="gm-hover-item" role="menuitem"><span>↻ Shuffle Decks</span></button>
+            <button id="gmHoverNewGame" type="button" class="gm-hover-item" role="menuitem" style="border-color:rgba(239,68,68,0.65);color:#fecaca;"><span>☠️ New Game</span></button>
+          </div>
+        </div>
         <button id="becomeGMBtn" class="become-gm-btn hidden">👑 Become GM</button>
         <button id="timer30Btn" class="timer-btn" title="30-second timer" aria-label="30-second timer">
           <img src="./timer-30s.png" alt="30s Timer" />
@@ -3540,7 +3602,7 @@
         voteResponsesBtn.classList.remove("hidden");
         clearResponsesBtn.classList.remove("hidden");
         becomeGMBtn.classList.add("hidden");
-        crownGMBtn.classList.remove("hidden");
+        const crownWrap = document.getElementById("crownGmWrap"); if (crownWrap) crownWrap.classList.remove("hidden");
         timer30Btn.disabled = false;
         timer60Btn.disabled = false;
         drawBtn.disabled = allCards.length === 0;
@@ -3574,7 +3636,7 @@
         timer60Btn.disabled = true;
         freeResponseInput.placeholder = "Type your response...";
         // Show "Become GM" button only if no one is currently GM and this user has entered a name
-        crownGMBtn.classList.add("hidden");
+        const crownWrap = document.getElementById("crownGmWrap"); if (crownWrap) crownWrap.classList.add("hidden");
         gmPickerBackdrop.classList.add("hidden");
         becomeGMBtn.classList.toggle("hidden", !myKey || hasGM);
       }
@@ -3724,7 +3786,82 @@
       });
     }
 
-    crownGMBtn.addEventListener("click", openGMPicker);
+    const crownGmWrapEl = document.getElementById("crownGmWrap");
+    const gmHoverMenuEl = document.getElementById("gmHoverMenu");
+    const gmHoverChooseGMBtn = document.getElementById("gmHoverChooseGM");
+    const gmHoverGrantChallengesBtn = document.getElementById("gmHoverGrantChallenges");
+    const gmHoverResetChallengesBtn = document.getElementById("gmHoverResetChallenges");
+    const gmHoverChangeLayoutBtn = document.getElementById("gmHoverChangeLayout");
+    const gmHoverShuffleDecksBtn = document.getElementById("gmHoverShuffleDecks");
+    const gmHoverNewGameBtn = document.getElementById("gmHoverNewGame");
+
+    function setGMHoverMenuOpen(open) {
+      if (!gmHoverMenuEl || !isGameMaster) return;
+      gmHoverMenuEl.classList.toggle("hidden", !open);
+    }
+
+    if (crownGmWrapEl && gmHoverMenuEl) {
+      let gmHoverTimer = null;
+      const canHoverGM = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+      if (canHoverGM) {
+        crownGmWrapEl.addEventListener("mouseenter", () => {
+          if (gmHoverTimer) clearTimeout(gmHoverTimer);
+          setGMHoverMenuOpen(true);
+        });
+        crownGmWrapEl.addEventListener("mouseleave", () => {
+          gmHoverTimer = setTimeout(() => setGMHoverMenuOpen(false), 180);
+        });
+      }
+      document.addEventListener("click", (e) => {
+        if (!crownGmWrapEl.contains(e.target)) setGMHoverMenuOpen(false);
+      });
+    }
+
+    if (gmHoverChooseGMBtn) {
+      gmHoverChooseGMBtn.addEventListener("click", () => {
+        setGMHoverMenuOpen(false);
+        openGMPicker();
+        openGMChooseGMSubmenu();
+      });
+    }
+    if (gmHoverGrantChallengesBtn) {
+      gmHoverGrantChallengesBtn.addEventListener("click", () => {
+        setGMHoverMenuOpen(false);
+        openGrantChallengePicker();
+      });
+    }
+    if (gmHoverResetChallengesBtn) {
+      gmHoverResetChallengesBtn.addEventListener("click", () => {
+        setGMHoverMenuOpen(false);
+        resetChallengesBtn && resetChallengesBtn.click();
+      });
+    }
+    if (gmHoverChangeLayoutBtn) {
+      gmHoverChangeLayoutBtn.addEventListener("click", () => {
+        setGMHoverMenuOpen(false);
+        layoutToggleBtn && layoutToggleBtn.click();
+      });
+    }
+    if (gmHoverShuffleDecksBtn) {
+      gmHoverShuffleDecksBtn.addEventListener("click", () => {
+        setGMHoverMenuOpen(false);
+        resetDeckBtn && resetDeckBtn.click();
+      });
+    }
+    if (gmHoverNewGameBtn) {
+      gmHoverNewGameBtn.addEventListener("click", () => {
+        setGMHoverMenuOpen(false);
+        newGameBtn && newGameBtn.click();
+      });
+    }
+
+    crownGMBtn.addEventListener("click", () => {
+      if (gmHoverMenuEl && !gmHoverMenuEl.classList.contains("hidden")) {
+        setGMHoverMenuOpen(false);
+      } else {
+        openGMPicker();
+      }
+    });
     gmPickerCloseBtn.addEventListener("click", () => {
       gmPickerBackdrop.classList.add("hidden");
       showGMMainMenu();
