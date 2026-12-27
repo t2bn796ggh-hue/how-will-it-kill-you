@@ -3437,6 +3437,7 @@
 
       modePillEl.classList.remove("gm", "player");
       if (isGameMaster) {
+        modePillEl.classList.remove("hidden");
         modePillEl.textContent = `Game Master (${playerName})`;
         modePillEl.classList.add("gm");
         layoutToggleBtn.classList.remove("hidden");
@@ -3467,8 +3468,8 @@
         const savedLayout = localStorage.getItem("hwiky_gm_layout") || "phone";
         applyGMLayout(savedLayout);
       } else {
-        modePillEl.textContent = hasGM ? "Player View — Live Sync" : "Player View — No GM Yet";
-        modePillEl.classList.add("player");
+        modePillEl.classList.add("hidden");
+        modePillEl.classList.remove("player");
         document.body.classList.remove("desktop-mode");
         layoutToggleBtn.classList.add("hidden");
         deckBarEl.classList.add("hidden");
