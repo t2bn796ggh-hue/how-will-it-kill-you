@@ -2955,6 +2955,12 @@
     // Auto-unlock browser audio on the first tap/click anywhere on the page
     document.addEventListener("pointerdown", () => {
       initAudio();
+      [challengeAudio, buzzerAudio, wrongAudio, timerAudio, timer60Audio].forEach(el => {
+        if (!el) return;
+        try {
+          el.load();
+        } catch (e) {}
+      });
     }, { once: true });
 
     // Custom MP3 sound when a player or the Game Master buzzes in
@@ -2973,16 +2979,18 @@
     // Classic synth buzzer/bell used when the 30s timer runs out (and as fallback)
     function playChallengeSound() {
       try {
-        if (challengeAudio) {
-          challengeAudio.currentTime = 0;
-          const p = challengeAudio.play();
-          if (p && typeof p.catch === "function") {
-            p.catch(() => playBuzzerSound());
-          }
-          return;
+        if (!challengeAudio) return;
+        challengeAudio.pause();
+        challengeAudio.currentTime = 0;
+        const p = challengeAudio.play();
+        if (p && typeof p.catch === "function") {
+          p.catch(err => {
+            showStatus("challenge.mp3 could not play: " + (err && err.message ? err.message : "check file/path"));
+          });
         }
-      } catch (e) {}
-      playBuzzerSound();
+      } catch (e) {
+        showStatus("challenge.mp3 error: " + (e && e.message ? e.message : e));
+      }
     }
 
     function playDing() {
@@ -3691,10 +3699,14 @@
       const usedMap = (currentState && currentState.challengesUsed) || {};
       if (usedMap[cKey]) return;
 
+      const now = Date.now();
+      lastChallengeTs = now;
+      playChallengeSound();
+
       const updates = {
         [`challengesUsed/${cKey}`]: true,
-        activeChallenge: { name: cName, ts: Date.now() },
-        updatedAt: Date.now()
+        activeChallenge: { name: cName, ts: now },
+        updatedAt: now
       };
       update(liveRef, updates).catch(err => {
         showStatus("Firebase write error: " + err.message);
