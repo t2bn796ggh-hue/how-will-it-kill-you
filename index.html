@@ -3241,12 +3241,21 @@
       timer30Badge.textContent = "";
       timer60Badge.textContent = "";
 
+      if (isGameMaster) {
+        timer30Btn.classList.remove("hidden");
+        timer60Btn.classList.remove("hidden");
+      } else {
+        timer30Btn.classList.add("hidden");
+        timer60Btn.classList.add("hidden");
+      }
+
       if (endAt > now) {
         if (endAt !== lastTimerEndAt) {
           lastTimerEndAt = endAt;
           startTimerAudio(durationMs);
         }
         activeBtn.classList.add("active");
+        activeBtn.classList.remove("hidden");
 
         const tick = () => {
           const remainingMs = endAt - Date.now();
@@ -3257,6 +3266,10 @@
             timer60Btn.classList.remove("active", "paused");
             timer30Badge.textContent = "";
             timer60Badge.textContent = "";
+            if (!isGameMaster) {
+              timer30Btn.classList.add("hidden");
+              timer60Btn.classList.add("hidden");
+            }
             stopTimerAudio();
             if (lastTimerEndAt === endAt) {
               lastTimerEndAt = 0;
@@ -3276,6 +3289,7 @@
         } catch (e) {}
         const secs = Math.ceil(pausedMs / 1000);
         activeBtn.classList.add("paused");
+        activeBtn.classList.remove("hidden");
         activeBadge.textContent = `⏸ ${secs}s`;
         activeBtn.title = `Paused at ${secs}s`;
       } else {
