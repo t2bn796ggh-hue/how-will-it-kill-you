@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -2618,6 +2617,7 @@
             <button id="gmHoverResetChallenges" type="button" class="gm-hover-item" role="menuitem"><span>🚩 Reset Challenges</span></button>
             <button id="gmHoverChangeLayout" type="button" class="gm-hover-item" role="menuitem"><span>🖥️ Change Layout</span></button>
             <button id="gmHoverShuffleDecks" type="button" class="gm-hover-item" role="menuitem"><span>↻ Shuffle Decks</span></button>
+            <button id="gmHoverEndGame" type="button" class="gm-hover-item" role="menuitem" style="border-color:rgba(245,158,11,0.7);color:#fde68a;"><span>🏁 End This Game</span></button>
             <button id="gmHoverNewGame" type="button" class="gm-hover-item" role="menuitem" style="border-color:rgba(239,68,68,0.65);color:#fecaca;"><span>☠️ New Game</span></button>
           </div>
         </div>
@@ -2800,9 +2800,24 @@
         <button id="gmActionResetChallenges" type="button" class="gm-picker-item"><span>🚩 Reset Challenges</span><span style="font-size:0.78rem;color:#cbd5e1;">Clear</span></button>
         <button id="gmActionChangeLayout" type="button" class="gm-picker-item"><span>🖥️ Change Layout</span><span id="gmLayoutModeVal" style="font-size:0.78rem;color:#93c5fd;">Desktop</span></button>
         <button id="gmActionShuffleDecks" type="button" class="gm-picker-item"><span>↻ Shuffle Decks</span><span style="font-size:0.78rem;color:#93c5fd;">Reshuffle</span></button>
+        <button id="gmActionEndGame" type="button" class="gm-picker-item" style="border-color:rgba(245,158,11,0.7);color:#fde68a;"><span>🏁 End This Game</span><span style="font-size:0.78rem;color:#fcd34d;">Podium</span></button>
         <button id="gmActionNewGame" type="button" class="gm-picker-item" style="border-color:rgba(239,68,68,0.65);color:#fecaca;"><span>☠️ New Game</span><span style="font-size:0.78rem;color:#fca5a5;">Lobby</span></button>
       </div>
       <div id="gmPickerList" class="gm-picker-list hidden"></div>
+    </div>
+  </div>
+
+
+  <!-- Final Scores / Game Over Podium Modal (synced to everyone when GM clicks End This Game) -->
+  <div id="finalScoresBackdrop" class="gm-picker-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="finalScoresTitle">
+    <div class="rules-modal" style="max-width:460px;">
+      <span id="finalScoresTitle" class="rules-modal-header">🏆 FINAL SCORES</span>
+      <button id="finalScoresCloseBtn" class="rules-modal-close" aria-label="Close">×</button>
+      <div id="finalScoresSubtitle" class="switch-modal-body" style="text-align:center;color:#fde68a;font-weight:700;font-size:0.9rem;"></div>
+      <div id="finalScoresList" class="gm-picker-list" style="max-height:52vh;"></div>
+      <div class="switch-modal-actions" style="margin-top:8px;">
+        <button id="finalScoresLobbyBtn" type="button" class="switch-allow-btn">Return to Lobby</button>
+      </div>
     </div>
   </div>
 
@@ -3782,6 +3797,120 @@
         resetDeckBtn && resetDeckBtn.click();
       });
     }
+
+    const finalScoresBackdrop = document.getElementById("finalScoresBackdrop");
+    const finalScoresCloseBtn = document.getElementById("finalScoresCloseBtn");
+    const finalScoresSubtitle = document.getElementById("finalScoresSubtitle");
+    const finalScoresList = document.getElementById("finalScoresList");
+    const finalScoresLobbyBtn = document.getElementById("finalScoresLobbyBtn");
+    const gmActionEndGameBtn = document.getElementById("gmActionEndGame");
+    const gmHoverEndGameBtn = document.getElementById("gmHoverEndGame");
+    let lastShownFinalScoresTs = 0;
+
+    function renderFinalScoresModal(state) {
+      if (!finalScoresBackdrop || !finalScoresList) return;
+      const scores = (state && state.scores) || {};
+      const endGMKey = state && state.endGMBonusAwardedTo ? state.endGMBonusAwardedTo : (state && state.currentGM ? state.currentGM : null);
+      const gmEntry = endGMKey && scores[endGMKey] ? scores[endGMKey] : null;
+
+      if (finalScoresSubtitle) {
+        finalScoresSubtitle.textContent = gmEntry
+          ? `Game Over! 👑 ${gmEntry.name} received the +1 Final GM bonus.`
+          : "Game Over! Final standings:";
+      }
+
+      const ranked = Object.entries(scores)
+        .filter(([, val]) => val && typeof val.name === "string")
+        .map(([key, val]) => ({ key, name: val.name, score: typeof val.score === "number" ? val.score : 0 }))
+        .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+
+      finalScoresList.innerHTML = "";
+      if (ranked.length === 0) {
+        finalScoresList.innerHTML = `<div class="gm-picker-empty">No scores recorded.</div>`;
+      } else {
+        ranked.forEach((p, idx) => {
+          const medal = idx === 0 ? "🥇" : (idx === 1 ? "🥈" : (idx === 2 ? "🥉" : `#${idx + 1}`));
+          const row = document.createElement("div");
+          row.className = "gm-picker-item";
+          row.style.cursor = "default";
+          if (idx === 0) {
+            row.style.borderColor = "#facc15";
+            row.style.background = "rgba(234, 179, 8, 0.16)";
+          }
+          const left = document.createElement("span");
+          left.textContent = `${medal} ${p.key === endGMKey ? "👑 " : ""}${p.name}`;
+          const right = document.createElement("span");
+          right.style.color = "#34d399";
+          right.style.fontWeight = "900";
+          right.textContent = `${p.score} pt${p.score === 1 ? "" : "s"}`;
+          row.appendChild(left);
+          row.appendChild(right);
+          finalScoresList.appendChild(row);
+        });
+      }
+      finalScoresBackdrop.classList.remove("hidden");
+    }
+
+    function triggerEndThisGame() {
+      if (!isGameMaster || !liveRef) return;
+      if (!confirm("End this game, award the +1 Final GM bonus, and announce final scores to everyone?")) {
+        return;
+      }
+      const endGMKey = currentState && currentState.currentGM ? currentState.currentGM : null;
+      const scores = (currentState && currentState.scores) || {};
+      const alreadyAwarded = !!(currentState && currentState.endGMBonusAwardedTo);
+      const now = Date.now();
+
+      const awardPromise = (endGMKey && !alreadyAwarded)
+        ? runTransaction(gameSubRef(`scores/${endGMKey}`), (existing) => {
+            const name = (existing && existing.name) || (scores[endGMKey] && scores[endGMKey].name) || endGMKey;
+            return { name, score: ((existing && existing.score) || 0) + 1 };
+          }).catch(() => {})
+        : Promise.resolve();
+
+      awardPromise.then(() => update(liveRef, {
+        status: "finished",
+        endGMBonusAwardedTo: endGMKey || null,
+        finalScoresAt: now,
+        timerEndAt: 0,
+        timerPausedRemainingMs: 0,
+        timerDurationMs: 0,
+        updatedAt: now
+      })).then(() => {
+        stopTimerAudio();
+        showStatus("🏁 Game ended — Final scores announced!");
+      }).catch(err => {
+        showStatus("Error ending game: " + err.message);
+      });
+    }
+
+    if (gmActionEndGameBtn) {
+      gmActionEndGameBtn.addEventListener("click", () => {
+        gmPickerBackdrop.classList.add("hidden");
+        triggerEndThisGame();
+      });
+    }
+    if (gmHoverEndGameBtn) {
+      gmHoverEndGameBtn.addEventListener("click", () => {
+        setGMHoverMenuOpen(false);
+        triggerEndThisGame();
+      });
+    }
+    if (finalScoresCloseBtn) {
+      finalScoresCloseBtn.addEventListener("click", () => finalScoresBackdrop.classList.add("hidden"));
+    }
+    if (finalScoresBackdrop) {
+      finalScoresBackdrop.addEventListener("click", (e) => {
+        if (e.target === finalScoresBackdrop) finalScoresBackdrop.classList.add("hidden");
+      });
+    }
+    if (finalScoresLobbyBtn) {
+      finalScoresLobbyBtn.addEventListener("click", () => {
+        finalScoresBackdrop.classList.add("hidden");
+        showStartScreen();
+      });
+    }
+
     if (gmActionNewGameBtn) {
       gmActionNewGameBtn.addEventListener("click", () => {
         gmPickerBackdrop.classList.add("hidden");
@@ -4836,6 +4965,11 @@
         showStatus("Game Master started a new lobby.");
         return;
       }
+      if (state && state.status === "finished" && state.finalScoresAt && state.finalScoresAt !== lastShownFinalScoresTs) {
+        lastShownFinalScoresTs = state.finalScoresAt;
+        stopTimerAudio();
+        renderFinalScoresModal(state);
+      }
       const currentGMKey = state && state.currentGM ? state.currentGM : null;
       applyRoleUI(currentGMKey);
 
@@ -5384,7 +5518,7 @@
       if (liveRef) {
         const endGMKey = currentState && currentState.currentGM ? currentState.currentGM : null;
         const scores = (currentState && currentState.scores) || {};
-        const awardEndBonus = endGMKey
+        const awardEndBonus = (endGMKey && !(currentState && currentState.endGMBonusAwardedTo))
           ? runTransaction(gameSubRef(`scores/${endGMKey}`), (existing) => {
               const name = (existing && existing.name) || (scores[endGMKey] && scores[endGMKey].name) || endGMKey;
               return { name, score: ((existing && existing.score) || 0) + 1 };
@@ -6926,4 +7060,3 @@
   </script>
 </body>
 </html>
-
