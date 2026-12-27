@@ -1223,6 +1223,50 @@
       gap: 8px;
     }
 
+    .score-list.player-compact {
+      flex-direction: row;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 6px 12px;
+      padding: 2px 4px;
+    }
+
+    .score-compact-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #f1f5f9;
+      cursor: pointer;
+      white-space: nowrap;
+      padding: 2px 4px;
+      border-radius: 6px;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .score-compact-item:hover {
+      background: rgba(59, 130, 246, 0.18);
+      color: #93c5fd;
+    }
+
+    .score-compact-item.buzzed {
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.2);
+    }
+
+    .score-compact-score {
+      color: #34d399;
+      font-weight: 800;
+    }
+
+    .score-compact-sep {
+      color: #64748b;
+      font-weight: 600;
+      user-select: none;
+    }
+
     .score-empty {
       font-size: 0.88rem;
       color: var(--muted);
@@ -4256,6 +4300,8 @@
         });
 
       scoreListEl.innerHTML = "";
+      scoreListEl.classList.toggle("player-compact", !isGameMaster && entries.length > 0);
+
       if (entries.length === 0) {
         const empty = document.createElement("div");
         empty.className = "score-empty";
@@ -4264,51 +4310,95 @@
         return;
       }
 
+      const currentGMKey = currentState && currentState.currentGM ? currentState.currentGM : null;
+
+      const handleSwitchClick = (key, data) => {
+        const myCurrentKey = playerName ? sanitizeKey(playerName) : "";
+        if (key === myCurrentKey) return;
+
+        const activeSessions = (currentState && currentState.activeSessions) || {};
+        const ownerSession = activeSessions[key];
+
+        if (!ownerSession || ownerSession === sessionId) {
+          const updates = { [`activeSessions/${key}`]: sessionId, updatedAt: Date.now() };
+          if (myCurrentKey && activeSessions[myCurrentKey] === sessionId) {
+            updates[`activeSessions/${myCurrentKey}`] = null;
+          }
+          playerName = data.name;
+          localStorage.setItem("hwiky_player_name", playerName);
+          update(liveRef, updates);
+          renderState(currentState);
+          return;
+        }
+
+        pendingSwitchKey = key;
+        showStatus(`Waiting for ${data.name} to approve switching to their name...`);
+        update(liveRef, {
+          [`switchRequests/${key}`]: {
+            targetName: data.name,
+            requesterName: playerName || "Someone",
+            requesterSession: sessionId,
+            status: "pending",
+            ts: Date.now()
+          },
+          updatedAt: Date.now()
+        });
+      };
+
+      if (!isGameMaster) {
+        const half = entries.length > 4 ? Math.ceil(entries.length / 2) : entries.length;
+        const rows = entries.length > 4 ? [entries.slice(0, half), entries.slice(half)] : [entries];
+
+        rows.forEach((rowEntries) => {
+          const lineEl = document.createElement("div");
+          lineEl.style.display = "flex";
+          lineEl.style.flexWrap = "wrap";
+          lineEl.style.justifyContent = "center";
+          lineEl.style.alignItems = "center";
+          lineEl.style.width = "100%";
+          lineEl.style.gap = "4px 6px";
+
+          rowEntries.forEach(([key, data], idx) => {
+            const isRowGM = !!(currentGMKey && key === currentGMKey);
+            const item = document.createElement("span");
+            item.className = "score-compact-item" + (buzzer && buzzer.name === data.name ? " buzzed" : "");
+            item.title = `Switch to playing as ${data.name}`;
+
+            const labelSpan = document.createElement("span");
+            labelSpan.textContent = `${isRowGM ? "👑 " : ""}${data.name} - `;
+            const scoreSpan = document.createElement("span");
+            scoreSpan.className = "score-compact-score";
+            scoreSpan.textContent = String(data.score || 0);
+
+            item.appendChild(labelSpan);
+            item.appendChild(scoreSpan);
+            item.addEventListener("click", () => handleSwitchClick(key, data));
+            lineEl.appendChild(item);
+
+            if (idx < rowEntries.length - 1) {
+              const sep = document.createElement("span");
+              sep.className = "score-compact-sep";
+              sep.textContent = "•";
+              lineEl.appendChild(sep);
+            }
+          });
+
+          scoreListEl.appendChild(lineEl);
+        });
+        return;
+      }
+
       entries.forEach(([key, data]) => {
         const row = document.createElement("div");
         row.className = "score-row" + (buzzer && buzzer.name === data.name ? " buzzed" : "");
 
-        const currentGMKey = currentState && currentState.currentGM ? currentState.currentGM : null;
         const isRowGM = !!(currentGMKey && key === currentGMKey);
 
         const nameEl = document.createElement("span");
         nameEl.className = "score-name";
         nameEl.textContent = isRowGM ? `👑 ${data.name}` : data.name;
         nameEl.title = `Switch to playing as ${data.name}`;
-        nameEl.addEventListener("click", () => {
-          const myCurrentKey = playerName ? sanitizeKey(playerName) : "";
-          if (key === myCurrentKey) return;
-
-          const activeSessions = (currentState && currentState.activeSessions) || {};
-          const ownerSession = activeSessions[key];
-
-          // If no other browser session currently owns this name, switch immediately
-          if (!ownerSession || ownerSession === sessionId) {
-            const updates = { [`activeSessions/${key}`]: sessionId, updatedAt: Date.now() };
-            if (myCurrentKey && activeSessions[myCurrentKey] === sessionId) {
-              updates[`activeSessions/${myCurrentKey}`] = null;
-            }
-            playerName = data.name;
-            localStorage.setItem("hwiky_player_name", playerName);
-            update(liveRef, updates);
-            renderState(currentState);
-            return;
-          }
-
-          // Otherwise, ask the currently logged-in owner for permission via Firebase
-          pendingSwitchKey = key;
-          showStatus(`Waiting for ${data.name} to approve switching to their name...`);
-          update(liveRef, {
-            [`switchRequests/${key}`]: {
-              targetName: data.name,
-              requesterName: playerName || "Someone",
-              requesterSession: sessionId,
-              status: "pending",
-              ts: Date.now()
-            },
-            updatedAt: Date.now()
-          });
-        });
+        nameEl.addEventListener("click", () => handleSwitchClick(key, data));
 
         const valEl = document.createElement("span");
         valEl.className = "score-value";
@@ -4317,38 +4407,35 @@
         row.appendChild(nameEl);
         row.appendChild(valEl);
 
-        if (isGameMaster) {
-          const btns = document.createElement("div");
-          btns.className = "score-btns";
+        const btns = document.createElement("div");
+        btns.className = "score-btns";
 
-          const minusBtn = document.createElement("button");
-          minusBtn.className = "mini-btn minus";
-          minusBtn.textContent = "−1";
-          minusBtn.addEventListener("click", () => {
-            update(gameSubRef(`scores/${key}`), { score: (data.score || 0) - 1 });
-          });
+        const minusBtn = document.createElement("button");
+        minusBtn.className = "mini-btn minus";
+        minusBtn.textContent = "−1";
+        minusBtn.addEventListener("click", () => {
+          update(gameSubRef(`scores/${key}`), { score: (data.score || 0) - 1 });
+        });
 
-          const plusBtn = document.createElement("button");
-          plusBtn.className = "mini-btn plus";
-          plusBtn.textContent = "+1";
-          plusBtn.addEventListener("click", () => {
-            update(gameSubRef(`scores/${key}`), { score: (data.score || 0) + 1 });
-          });
+        const plusBtn = document.createElement("button");
+        plusBtn.className = "mini-btn plus";
+        plusBtn.textContent = "+1";
+        plusBtn.addEventListener("click", () => {
+          update(gameSubRef(`scores/${key}`), { score: (data.score || 0) + 1 });
+        });
 
-          const rmBtn = document.createElement("button");
-          rmBtn.className = "mini-btn remove";
-          rmBtn.textContent = "×";
-          rmBtn.title = "Remove player";
-          rmBtn.addEventListener("click", () => {
-            remove(gameSubRef(`scores/${key}`));
-          });
+        const rmBtn = document.createElement("button");
+        rmBtn.className = "mini-btn remove";
+        rmBtn.textContent = "×";
+        rmBtn.title = "Remove player";
+        rmBtn.addEventListener("click", () => {
+          remove(gameSubRef(`scores/${key}`));
+        });
 
-          btns.appendChild(minusBtn);
-          btns.appendChild(plusBtn);
-
-          btns.appendChild(rmBtn);
-          row.appendChild(btns);
-        }
+        btns.appendChild(minusBtn);
+        btns.appendChild(plusBtn);
+        btns.appendChild(rmBtn);
+        row.appendChild(btns);
 
         scoreListEl.appendChild(row);
       });
