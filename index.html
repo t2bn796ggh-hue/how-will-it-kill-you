@@ -763,11 +763,51 @@
       justify-content: center;
       cursor: pointer;
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
-      transition: transform 0.08s ease, opacity 0.15s ease, background 0.15s ease;
+      transition: transform 0.14s ease, opacity 0.15s ease, background 0.15s ease;
     }
 
-    .card-challenge-tab:active {
-      transform: translateX(-50%) scale(0.95);
+    .card-challenge-tab::after {
+      content: "challenge";
+      position: absolute;
+      top: calc(100% + 10px);
+      left: 50%;
+      transform: translateX(-50%) translateY(-4px) scale(0.5);
+      transform-origin: top center;
+      background: rgba(10, 21, 38, 0.96);
+      color: #fde6b1;
+      border: 1px solid #c99b49;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.65);
+      transition: opacity 0.14s ease, transform 0.14s ease;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .card-challenge-tab:hover:not(:disabled) {
+        z-index: 25;
+        transform: translateX(-50%) translateY(-4px) scale(2);
+      }
+
+      .card-challenge-tab:hover:not(:disabled)::after {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0) scale(0.5);
+      }
+    }
+
+    .card-challenge-tab:active:not(:disabled) {
+      z-index: 25;
+      transform: translateX(-50%) translateY(-4px) scale(2);
+    }
+
+    .card-challenge-tab:active:not(:disabled)::after {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0) scale(0.5);
     }
 
     .card-challenge-tab:disabled {
@@ -2780,6 +2820,8 @@
   <audio id="buzzerAudio" src="./buzzer.mp3" preload="auto"></audio>
   <!-- Custom wrong-answer sound (wrong.mp3 in same GitHub folder as index.html) -->
   <audio id="wrongAudio" src="./wrong.mp3" preload="auto"></audio>
+  <!-- Custom challenge-thrown sound (challenge.mp3 in same GitHub folder as index.html) -->
+  <audio id="challengeAudio" src="./challenge.mp3" preload="auto"></audio>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
@@ -2884,6 +2926,7 @@
     const timer60Audio = document.getElementById("timer60Audio");
     const buzzerAudio = document.getElementById("buzzerAudio");
     const wrongAudio = document.getElementById("wrongAudio");
+    const challengeAudio = document.getElementById("challengeAudio");
     let timerInterval = null;
     let lastTimerEndAt = 0;
     let activeTimerAudio = null;
@@ -2894,6 +2937,7 @@
     let lastRevealed = false;
     let lastCorrectTs = null;
     let lastWrongTs = null;
+    let lastChallengeTs = null;
     let lastSeenPeekId = null;
 
     function initAudio() {
@@ -2927,6 +2971,20 @@
     }
 
     // Classic synth buzzer/bell used when the 30s timer runs out (and as fallback)
+    function playChallengeSound() {
+      try {
+        if (challengeAudio) {
+          challengeAudio.currentTime = 0;
+          const p = challengeAudio.play();
+          if (p && typeof p.catch === "function") {
+            p.catch(() => playBuzzerSound());
+          }
+          return;
+        }
+      } catch (e) {}
+      playBuzzerSound();
+    }
+
     function playDing() {
       try {
         initAudio();
@@ -3626,6 +3684,7 @@
     });
 
     challengeBtn.addEventListener("click", () => {
+      challengeBtn.blur();
       const cName = playerName || (isGameMaster ? "Game Master" : "");
       if (!cName) return;
       const cKey = sanitizeKey(cName);
@@ -4604,6 +4663,13 @@
         lastWrongTs = state.wrongTs;
       } else if (!state || !state.wrongTs) {
         lastWrongTs = 0;
+      }
+
+      if (activeChallenge && activeChallenge.ts && activeChallenge.ts !== lastChallengeTs) {
+        if (lastChallengeTs !== null) playChallengeSound();
+        lastChallengeTs = activeChallenge.ts;
+      } else if (!activeChallenge) {
+        lastChallengeTs = 0;
       }
 
       if (state && state.revealed && !lastRevealed && !(state && state.correctTs)) {
