@@ -51,6 +51,59 @@
       letter-spacing: -0.02em;
     }
 
+    .mode-pill {<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>How Will It Kill You?</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #ef4444;
+      --accent-hover: #dc2626;
+      --secondary: #3b82f6;
+      --success: #10b981;
+      --warn: #f59e0b;
+      --badge: #334155;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: linear-gradient(rgba(15, 23, 42, 0.62), rgba(15, 23, 42, 0.78)), url("./graveyard-bg.jpg") no-repeat center center fixed;
+      background-size: cover;
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px 16px 36px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 540px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    header {
+      text-align: center;
+      padding: 6px 0 2px;
+    }
+
+    header h1 {
+      font-size: 1.55rem;
+      letter-spacing: -0.02em;
+    }
+
     .mode-pill {
       display: inline-block;
       margin-top: 6px;
@@ -2545,12 +2598,7 @@
           <button id="menuLobbyBtn" type="button" class="settings-menu-item" role="menuitem"><span>🚪 Lobby</span></button>
           <button id="menuPlayerBtn" type="button" class="settings-menu-item" role="menuitem"><span>👤 Playing As <strong id="menuPlayerName">—</strong></span><span class="settings-menu-sub">Change</span></button>
           <button id="menuAddClueBtn" type="button" class="settings-menu-item" role="menuitem"><span>➕ Add Clue</span></button>
-          <div id="menuGmDivider" class="settings-menu-divider hidden"></div>
-          <button id="menuGrantChallengeBtn" type="button" class="settings-menu-item hidden" role="menuitem"><span>🥊 Grant Challenge</span></button>
-          <button id="menuResetChallengesBtn" type="button" class="settings-menu-item hidden" role="menuitem"><span>🚩 Reset Challenges</span></button>
-          <button id="menuLayoutToggleBtn" type="button" class="settings-menu-item hidden" role="menuitem"><span>🖥️ Layout</span><span id="menuLayoutLabel" class="settings-menu-sub">Desktop</span></button>
-          <button id="menuShuffleDeckBtn" type="button" class="settings-menu-item hidden" role="menuitem"><span>↻ Shuffle Decks</span></button>
-          <button id="menuNewGameBtn" type="button" class="settings-menu-item hidden" role="menuitem" style="border-color:rgba(239,68,68,0.55);color:#fecaca;"><span>☠️ New Game</span></button>
+
         </div>
       </div>
       <div style="display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:6px;">
@@ -2727,14 +2775,22 @@
     </div>
   </div>
 
-  <!-- GM Picker Modal (opened by the crown button) -->
+  <!-- Game Master Controls Modal (opened by the crown button) -->
   <div id="gmPickerBackdrop" class="gm-picker-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gmPickerTitle">
     <div class="gm-picker-modal">
       <div class="gm-picker-header">
-        <span id="gmPickerTitle">👑 Pick New Game Master</span>
+        <span id="gmPickerTitle">👑 Game Master Menu</span>
         <button id="gmPickerCloseBtn" class="gm-picker-close" aria-label="Close">×</button>
       </div>
-      <div id="gmPickerList" class="gm-picker-list"></div>
+      <div id="gmActionsMenu" class="gm-picker-list">
+        <button id="gmActionChooseGM" type="button" class="gm-picker-item"><span>👑 Choose New GM</span><span style="font-size:0.78rem;color:#fde68a;">Select</span></button>
+        <button id="gmActionGrantChallenges" type="button" class="gm-picker-item"><span>🥊 Grant Challenges</span><span style="font-size:0.78rem;color:#fca5a5;">Pick Player</span></button>
+        <button id="gmActionResetChallenges" type="button" class="gm-picker-item"><span>🚩 Reset Challenges</span><span style="font-size:0.78rem;color:#cbd5e1;">Clear</span></button>
+        <button id="gmActionChangeLayout" type="button" class="gm-picker-item"><span>🖥️ Change Layout</span><span id="gmLayoutModeVal" style="font-size:0.78rem;color:#93c5fd;">Desktop</span></button>
+        <button id="gmActionShuffleDecks" type="button" class="gm-picker-item"><span>↻ Shuffle Decks</span><span style="font-size:0.78rem;color:#93c5fd;">Reshuffle</span></button>
+        <button id="gmActionNewGame" type="button" class="gm-picker-item" style="border-color:rgba(239,68,68,0.65);color:#fecaca;"><span>☠️ New Game</span><span style="font-size:0.78rem;color:#fca5a5;">Lobby</span></button>
+      </div>
+      <div id="gmPickerList" class="gm-picker-list hidden"></div>
     </div>
   </div>
 
@@ -3518,7 +3574,7 @@
         modePillEl.classList.remove("hidden");
         modePillEl.textContent = `Game Master (${playerName})`;
         modePillEl.classList.add("gm");
-        layoutToggleBtn.classList.remove("hidden");
+        layoutToggleBtn.classList.add("hidden");
         deckBarEl.classList.remove("hidden");
         gmControlsEl.classList.remove("hidden");
         buzzBtn.classList.remove("hidden");
@@ -3526,10 +3582,10 @@
         wrongBuzzBtn.classList.remove("hidden");
         clearBuzzBtn.classList.remove("hidden");
         resetScoresBtn.classList.remove("hidden");
-        resetChallengesBtn.classList.remove("hidden");
-        if (typeof grantChallengeBtn !== "undefined" && grantChallengeBtn) grantChallengeBtn.classList.remove("hidden");
-        resetDeckBtn.classList.remove("hidden");
-        newGameBtn.classList.remove("hidden");
+        resetChallengesBtn.classList.add("hidden");
+        if (typeof grantChallengeBtn !== "undefined" && grantChallengeBtn) grantChallengeBtn.classList.add("hidden");
+        resetDeckBtn.classList.add("hidden");
+        newGameBtn.classList.add("hidden");
         dismissChallengeBtn.classList.remove("hidden");
         gmResponsesListEl.classList.remove("hidden");
         revealAllResponsesBtn.classList.remove("hidden");
@@ -3613,7 +3669,29 @@
       assignGMWithBonus(myKey, prevGM);
     });
 
-    function openGMPicker() {
+    const gmActionsMenuEl = document.getElementById("gmActionsMenu");
+    const gmPickerTitleEl = document.getElementById("gmPickerTitle");
+    const gmActionChooseGMBtn = document.getElementById("gmActionChooseGM");
+    const gmActionGrantChallengesBtn = document.getElementById("gmActionGrantChallenges");
+    const gmActionResetChallengesBtn = document.getElementById("gmActionResetChallenges");
+    const gmActionChangeLayoutBtn = document.getElementById("gmActionChangeLayout");
+    const gmLayoutModeValEl = document.getElementById("gmLayoutModeVal");
+    const gmActionShuffleDecksBtn = document.getElementById("gmActionShuffleDecks");
+    const gmActionNewGameBtn = document.getElementById("gmActionNewGame");
+
+    function showGMMainMenu() {
+      if (gmPickerTitleEl) gmPickerTitleEl.textContent = "👑 Game Master Menu";
+      if (gmActionsMenuEl) gmActionsMenuEl.classList.remove("hidden");
+      if (gmPickerList) {
+        gmPickerList.classList.add("hidden");
+        gmPickerList.innerHTML = "";
+      }
+      if (gmLayoutModeValEl) {
+        gmLayoutModeValEl.textContent = document.body.classList.contains("desktop-mode") ? "Phone" : "Desktop";
+      }
+    }
+
+    function openGMChooseGMSubmenu() {
       if (!isGameMaster) return;
       const scores = (currentState && currentState.scores) || {};
       const myKey = playerName ? sanitizeKey(playerName) : "";
@@ -3621,7 +3699,18 @@
         .filter(([key, val]) => val && typeof val.name === "string" && key !== myKey)
         .sort((a, b) => a[1].name.localeCompare(b[1].name, undefined, { sensitivity: "base" }));
 
+      if (gmPickerTitleEl) gmPickerTitleEl.textContent = "👑 Choose New GM";
+      if (gmActionsMenuEl) gmActionsMenuEl.classList.add("hidden");
+      gmPickerList.classList.remove("hidden");
       gmPickerList.innerHTML = "";
+
+      const backBtn = document.createElement("button");
+      backBtn.type = "button";
+      backBtn.className = "gm-picker-item";
+      backBtn.innerHTML = `<span>← Back to GM Menu</span>`;
+      backBtn.addEventListener("click", showGMMainMenu);
+      gmPickerList.appendChild(backBtn);
+
       if (entries.length === 0) {
         const empty = document.createElement("div");
         empty.className = "gm-picker-empty";
@@ -3641,18 +3730,57 @@
           btn.appendChild(badge);
           btn.addEventListener("click", () => {
             gmPickerBackdrop.classList.add("hidden");
+            showGMMainMenu();
             const prevGM = currentState && currentState.currentGM ? currentState.currentGM : null;
             assignGMWithBonus(key, prevGM);
           });
           gmPickerList.appendChild(btn);
         });
       }
+    }
+
+    function openGMPicker() {
+      if (!isGameMaster) return;
+      showGMMainMenu();
       gmPickerBackdrop.classList.remove("hidden");
+    }
+
+    if (gmActionChooseGMBtn) gmActionChooseGMBtn.addEventListener("click", openGMChooseGMSubmenu);
+    if (gmActionGrantChallengesBtn) {
+      gmActionGrantChallengesBtn.addEventListener("click", () => {
+        gmPickerBackdrop.classList.add("hidden");
+        openGrantChallengePicker();
+      });
+    }
+    if (gmActionResetChallengesBtn) {
+      gmActionResetChallengesBtn.addEventListener("click", () => {
+        gmPickerBackdrop.classList.add("hidden");
+        resetChallengesBtn && resetChallengesBtn.click();
+      });
+    }
+    if (gmActionChangeLayoutBtn) {
+      gmActionChangeLayoutBtn.addEventListener("click", () => {
+        gmPickerBackdrop.classList.add("hidden");
+        layoutToggleBtn && layoutToggleBtn.click();
+      });
+    }
+    if (gmActionShuffleDecksBtn) {
+      gmActionShuffleDecksBtn.addEventListener("click", () => {
+        gmPickerBackdrop.classList.add("hidden");
+        resetDeckBtn && resetDeckBtn.click();
+      });
+    }
+    if (gmActionNewGameBtn) {
+      gmActionNewGameBtn.addEventListener("click", () => {
+        gmPickerBackdrop.classList.add("hidden");
+        newGameBtn && newGameBtn.click();
+      });
     }
 
     crownGMBtn.addEventListener("click", openGMPicker);
     gmPickerCloseBtn.addEventListener("click", () => {
       gmPickerBackdrop.classList.add("hidden");
+      showGMMainMenu();
     });
     gmPickerBackdrop.addEventListener("click", (e) => {
       if (e.target === gmPickerBackdrop) gmPickerBackdrop.classList.add("hidden");
@@ -6600,24 +6728,9 @@
     const menuPlayerBtn = document.getElementById("menuPlayerBtn");
     const menuPlayerName = document.getElementById("menuPlayerName");
     const menuAddClueBtn = document.getElementById("menuAddClueBtn");
-    const menuGmDivider = document.getElementById("menuGmDivider");
-    const menuGrantChallengeBtn = document.getElementById("menuGrantChallengeBtn");
-    const menuResetChallengesBtn = document.getElementById("menuResetChallengesBtn");
-    const menuLayoutToggleBtn = document.getElementById("menuLayoutToggleBtn");
-    const menuLayoutLabel = document.getElementById("menuLayoutLabel");
-    const menuShuffleDeckBtn = document.getElementById("menuShuffleDeckBtn");
-    const menuNewGameBtn = document.getElementById("menuNewGameBtn");
-
     function syncSettingsMenuState() {
       if (menuRoomCodeVal) menuRoomCodeVal.textContent = currentGameCode || "—";
       if (menuPlayerName) menuPlayerName.textContent = playerName || "Guest";
-      const showGm = !!isGameMaster;
-      [menuGmDivider, menuGrantChallengeBtn, menuResetChallengesBtn, menuLayoutToggleBtn, menuShuffleDeckBtn, menuNewGameBtn].forEach(el => {
-        if (el) el.classList.toggle("hidden", !showGm);
-      });
-      if (menuLayoutLabel) {
-        menuLayoutLabel.textContent = document.body.classList.contains("desktop-mode") ? "Phone" : "Desktop";
-      }
     }
 
     function setSettingsMenuOpen(open) {
@@ -6682,11 +6795,6 @@
     if (menuLobbyBtn) menuLobbyBtn.addEventListener("click", () => { setSettingsMenuOpen(false); backToLobbyBtn && backToLobbyBtn.click(); });
     if (menuPlayerBtn) menuPlayerBtn.addEventListener("click", () => { setSettingsMenuOpen(false); changeNameBtn && changeNameBtn.click(); });
     if (menuAddClueBtn) menuAddClueBtn.addEventListener("click", () => { setSettingsMenuOpen(false); addClueBtn && addClueBtn.click(); });
-    if (menuGrantChallengeBtn) menuGrantChallengeBtn.addEventListener("click", () => { setSettingsMenuOpen(false); grantChallengeBtn && grantChallengeBtn.click(); });
-    if (menuResetChallengesBtn) menuResetChallengesBtn.addEventListener("click", () => { setSettingsMenuOpen(false); resetChallengesBtn && resetChallengesBtn.click(); });
-    if (menuLayoutToggleBtn) menuLayoutToggleBtn.addEventListener("click", () => { setSettingsMenuOpen(false); layoutToggleBtn && layoutToggleBtn.click(); });
-    if (menuShuffleDeckBtn) menuShuffleDeckBtn.addEventListener("click", () => { setSettingsMenuOpen(false); resetDeckBtn && resetDeckBtn.click(); });
-    if (menuNewGameBtn) menuNewGameBtn.addEventListener("click", () => { setSettingsMenuOpen(false); newGameBtn && newGameBtn.click(); });
 
     init();
   </script>
