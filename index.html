@@ -2270,6 +2270,25 @@
       overflow-y: auto;
     }
 
+    .draw-secret-clue {
+      background: rgba(245, 158, 11, 0.16);
+      border: 1.5px solid #fbbf24;
+      border-radius: 12px;
+      padding: 10px 12px;
+      color: #fef3c7;
+      font-size: 0.92rem;
+      line-height: 1.38;
+    }
+
+    .draw-secret-clue strong {
+      display: block;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #fde68a;
+      margin-bottom: 3px;
+    }
+
     .draw-toolbar {
       display: flex;
       flex-wrap: wrap;
@@ -2829,6 +2848,10 @@
       <div class="gm-picker-header">
         <span id="drawModalTitle">🎨 Draw Your Clue</span>
       </div>
+      <div id="drawSecretClueBox" class="draw-secret-clue hidden">
+        <strong>🔒 Your Secret Clue</strong>
+        <span id="drawSecretClueText"></span>
+      </div>
       <div class="switch-modal-body" style="font-size:0.8rem;color:#cbd5e1;">
         Sketch your answer below. Page scrolling is locked until you tap <strong>Submit Artwork</strong>.
       </div>
@@ -2880,7 +2903,7 @@
         <button id="drawLivePickerCloseBtn" class="gm-picker-close" aria-label="Close">×</button>
       </div>
       <div class="switch-modal-body" style="font-size:0.84rem;color:#cbd5e1;">
-        Everyone else watches live and logs a locked guess. Your guesses stay hidden from you until the round ends.
+        Draw Live cards auto-pick a random player and show them the clue privately. The 60s timer starts on their first stroke.
       </div>
       <div id="drawLivePickerList" class="gm-picker-list"></div>
     </div>
@@ -4749,12 +4772,23 @@
         buzzBtn.title = "Buzz In!";
       } else {
         const card = allCards[state.cardIndex];
+        maybeAutoArmDrawLiveCard(state, card);
         applyCardModeUI(card);
         cardPromptEl.classList.remove("waiting-msg");
         cardDeckEl.textContent = card.deck || "Card";
         cardCounterEl.textContent = `#${state.cardIndex + 1}`;
-        cardTitleEl.textContent = card.title || "";
-        cardPromptEl.textContent = card.prompt || "";
+
+        const ldActiveCard = state.liveDraw && state.liveDraw.active && state.liveDraw.cardIndex === state.cardIndex;
+        const myKeyCard = playerName ? sanitizeKey(playerName) : (isGameMaster ? "_gm" : "");
+        const isChosenDrawer = !!(ldActiveCard && myKeyCard && state.liveDraw.drawerKey === myKeyCard);
+
+        if (ldActiveCard && !isChosenDrawer && !state.revealed) {
+          cardTitleEl.textContent = "🔒 Secret Draw Live Clue";
+          cardPromptEl.textContent = `Only ${state.liveDraw.drawerName || "the selected drawer"} can see this clue. Watch the live canvas and buzz in to guess!`;
+        } else {
+          cardTitleEl.textContent = card.title || "";
+          cardPromptEl.textContent = card.prompt || "";
+        }
 
         if (card.imageUrl) {
           cardImageEl.src = card.imageUrl;
@@ -5860,6 +5894,22 @@
         currentStroke = { color: drawColor, size: drawSize, eraser: isEraser, points: [pt] };
         drawStrokes.push(currentStroke);
         redrawCanvas();
+
+        const ldNow = currentState && currentState.liveDraw ? currentState.liveDraw : null;
+        const myKeyNow = playerName ? sanitizeKey(playerName) : (isGameMaster ? "_gm" : "");
+        if (ldNow && ldNow.active && ldNow.drawerKey === myKeyNow && ldNow.waitingForFirstStroke && liveRef) {
+          const now = Date.now();
+          const endsAt = now + TIMER_60_MS;
+          update(liveRef, {
+            timerEndAt: endsAt,
+            timerPausedRemainingMs: 0,
+            timerDurationMs: TIMER_60_MS,
+            "liveDraw/waitingForFirstStroke": false,
+            "liveDraw/startedAt": now,
+            "liveDraw/endsAt": endsAt,
+            updatedAt: now
+          }).catch(() => {});
+        }
       });
       drawCanvas.addEventListener("pointermove", (e) => {
         if (!currentStroke) return;
@@ -6087,6 +6137,56 @@
       }
     }
 
+    let lastAutoArmedCardToken = null;
+
+    function maybeAutoArmDrawLiveCard(state, card) {
+      if (!isGameMaster || !liveRef || !card || state.cardIndex < 0) return;
+      if (getCardMode(card) !== "draw_live") return;
+      const token = `${state.cardIndex}_${state.updatedAt || 0}`;
+      if (token === lastAutoArmedCardToken) return;
+      const existingLd = state.liveDraw;
+      if (existingLd && existingLd.active && existingLd.cardIndex === state.cardIndex) return;
+
+      const scores = state.scores || {};
+      const gmKey = state.currentGM || "";
+      let candidateKeys = Object.keys(scores).filter((k) => k !== gmKey && scores[k] && scores[k].name);
+      if (candidateKeys.length === 0) {
+        candidateKeys = Object.keys(scores).filter((k) => scores[k] && scores[k].name);
+      }
+      if (candidateKeys.length === 0) return;
+
+      const chosenKey = candidateKeys[Math.floor(Math.random() * candidateKeys.length)];
+      const chosenName = scores[chosenKey].name;
+      const now = Date.now();
+      const roundId = `ld_${state.cardIndex}_${now}`;
+      const clueText = [card.title, card.prompt].filter(Boolean).join(" — ") || card.answer || "Draw the clue!";
+
+      lastAutoArmedCardToken = token;
+      update(liveRef, {
+        responses: null,
+        votePhase: null,
+        timerEndAt: 0,
+        timerPausedRemainingMs: 0,
+        timerDurationMs: 0,
+        liveDraw: {
+          active: true,
+          roundId,
+          cardIndex: state.cardIndex,
+          drawerKey: chosenKey,
+          drawerName: chosenName,
+          secretClue: clueText,
+          waitingForFirstStroke: true,
+          startedAt: null,
+          endsAt: null,
+          strokes: [],
+          guesses: {}
+        },
+        updatedAt: now
+      }).then(() => {
+        showStatus(`🎲 ${chosenName} was chosen to Draw Live (timer starts on first stroke)!`);
+      }).catch(() => {});
+    }
+
     function syncDrawLiveUI(state) {
       const ld = state && state.liveDraw ? state.liveDraw : null;
       if (liveDrawInterval) {
@@ -6096,10 +6196,13 @@
 
       const myKey = playerName ? sanitizeKey(playerName) : (isGameMaster ? "_gm" : "");
       const scores = (state && state.scores) || {};
-      const isActive = !!(ld && ld.active && Date.now() < (ld.endsAt || 0));
+      const waitingFirst = !!(ld && ld.active && ld.waitingForFirstStroke);
+      const isActive = !!(ld && ld.active && (waitingFirst || Date.now() < (ld.endsAt || 0)));
 
       if (!ld || (!isActive && !ld.endedAt)) {
         if (liveDrawStage) liveDrawStage.classList.add("hidden");
+        const secretBox = document.getElementById("drawSecretClueBox");
+        if (secretBox) secretBox.classList.add("hidden");
         isDrawingLiveDrawer = false;
         freeResponseInput.disabled = false;
         submitResponseBtn.disabled = false;
@@ -6150,13 +6253,28 @@
         }
 
         isDrawingLiveDrawer = isDrawer;
+        const secretBox = document.getElementById("drawSecretClueBox");
+        const secretText = document.getElementById("drawSecretClueText");
         if (isDrawer && drawBackdrop && drawBackdrop.classList.contains("hidden")) {
           drawStrokes = [];
           redrawCanvas();
-          if (drawStatus) drawStatus.textContent = "You have 60 seconds! Tap Submit Artwork when finished.";
+          if (secretBox && secretText && ld.secretClue) {
+            secretText.textContent = ld.secretClue;
+            secretBox.classList.remove("hidden");
+          }
+          if (drawStatus) {
+            drawStatus.textContent = waitingFirst
+              ? "Draw your first stroke to start the 60-second timer!"
+              : "60s timer running! Tap Submit Artwork when finished.";
+          }
           if (submitArtworkBtn) submitArtworkBtn.disabled = false;
           drawBackdrop.classList.remove("hidden");
           lockPageScrollForDraw();
+        } else if (isDrawer && secretBox && secretText && ld.secretClue) {
+          secretText.textContent = ld.secretClue;
+          secretBox.classList.remove("hidden");
+        } else if (!isDrawer && secretBox) {
+          secretBox.classList.add("hidden");
         }
 
         const alreadyGuessed = !!(myKey && guesses[myKey]);
@@ -6178,6 +6296,10 @@
         }
 
         const tickLive = () => {
+          if (waitingFirst || !ld.endsAt) {
+            if (liveDrawCountdown) liveDrawCountdown.textContent = "60s (starts on draw)";
+            return;
+          }
           const remMs = Math.max(0, (ld.endsAt || 0) - Date.now());
           const secs = Math.ceil(remMs / 1000);
           if (liveDrawCountdown) liveDrawCountdown.textContent = `${secs}s`;
