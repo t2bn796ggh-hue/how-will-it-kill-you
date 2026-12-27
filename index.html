@@ -6406,7 +6406,8 @@
       if (existingLd && existingLd.active && existingLd.cardIndex === state.cardIndex && existingLd.roundId) {
         return;
       }
-      const token = `${state.cardIndex}_${state.updatedAt || 0}`;
+      const cursor = typeof state.historyCursor === "number" ? state.historyCursor : historyCursor;
+      const token = `${state.cardIndex}_${cursor}_${state.updatedAt || 0}`;
       if (token === lastAutoArmedCardToken) return;
 
       const scores = state.scores || {};
@@ -6424,28 +6425,23 @@
       const chosenKey = candidateKeys[Math.floor(Math.random() * candidateKeys.length)];
       const chosenName = (scores[chosenKey] && scores[chosenKey].name) || playerName || "Game Master";
       const now = Date.now();
-      const roundId = `ld_${state.cardIndex}_${now}`;
+      const roundId = `ld_${state.cardIndex}_${cursor}_${now}`;
       const clueText = [card.title, card.prompt].filter(Boolean).join(" — ") || card.answer || "Draw the clue!";
 
       lastAutoArmedCardToken = token;
-      // Optimistically set local state so the chosen drawer's modal opens immediately
-      currentState = {
-        ...state,
-        liveDraw: {
-          active: true,
-          roundId,
-          cardIndex: state.cardIndex,
-          drawerKey: chosenKey,
-          drawerName: chosenName,
-          secretClue: clueText,
-          waitingForFirstStroke: true,
-          startedAt: null,
-          endsAt: null,
-          strokes: [],
-          guesses: {}
-        }
+      const newLiveDraw = {
+        active: true,
+        roundId,
+        cardIndex: state.cardIndex,
+        drawerKey: chosenKey,
+        drawerName: chosenName,
+        secretClue: clueText,
+        waitingForFirstStroke: true,
+        startedAt: null,
+        endsAt: null,
+        strokes: [],
+        guesses: {}
       };
-      syncDrawLiveUI(currentState);
 
       update(liveRef, {
         responses: null,
@@ -6453,7 +6449,7 @@
         timerEndAt: 0,
         timerPausedRemainingMs: 0,
         timerDurationMs: 0,
-        liveDraw: currentState.liveDraw,
+        liveDraw: newLiveDraw,
         updatedAt: now
       }).then(() => {
         showStatus(`🎲 ${chosenName} was chosen to Draw Live (timer starts on first stroke)!`);
