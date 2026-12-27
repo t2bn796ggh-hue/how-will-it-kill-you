@@ -1667,6 +1667,47 @@
       font-weight: 600;
     }
 
+    /* Mode-driven emphasis for Free Response & Draw controls */
+    #freeResponseBox.mode-mc-player {
+      opacity: 0.42;
+      filter: grayscale(0.45);
+      transition: opacity 0.2s ease, filter 0.2s ease;
+    }
+
+    #freeResponseBox.mode-mc-player .fr-input,
+    #freeResponseBox.mode-mc-player .fr-submit-btn {
+      pointer-events: none;
+    }
+
+    #freeResponseBox.mode-free {
+      border-color: #fde68a;
+      box-shadow:
+        0 0 18px rgba(245, 158, 11, 0.45),
+        inset 0 0 0 3px rgba(15, 32, 56, 0.9),
+        inset 0 0 0 4px rgba(212, 175, 55, 0.55);
+      transition: box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    #freeResponseBox.mode-draw .fr-input {
+      opacity: 0.72;
+    }
+
+    #openDrawBtn.draw-prominent {
+      flex: 1;
+      padding: 13px 18px;
+      font-size: 1rem;
+      border-width: 2px;
+      border-color: #fef08a;
+      box-shadow: 0 0 18px rgba(251, 191, 36, 0.75);
+      transform: scale(1.03);
+      animation: pulseDrawBtn 1.6s ease-in-out infinite;
+    }
+
+    @keyframes pulseDrawBtn {
+      0%, 100% { box-shadow: 0 0 12px rgba(251, 191, 36, 0.55); }
+      50% { box-shadow: 0 0 22px rgba(251, 191, 36, 0.92); }
+    }
+
     .hidden { display: none !important; }
 
     /* =====================================================================
@@ -4442,6 +4483,64 @@
       });
     }
 
+    function getCardMode(card) {
+      if (!card) return "default";
+      const explicit = (card.mode || "").toLowerCase().trim();
+      if (explicit === "draw" || explicit === "draw_live" || explicit === "free" || explicit === "mc") {
+        return explicit;
+      }
+      if (Array.isArray(card.options) && card.options.length > 0) return "mc";
+      const deck = (card.deck || "").toLowerCase();
+      if (deck.includes("witless wagers") || deck.includes("haiku")) return "free";
+      if (deck.includes("pictionary") || deck.includes("draw")) return "draw";
+      return "default";
+    }
+
+    function applyCardModeUI(card) {
+      const frBox = document.getElementById("freeResponseBox");
+      const drawBtnEl = document.getElementById("openDrawBtn");
+      if (!frBox) return;
+
+      frBox.classList.remove("mode-mc-player", "mode-free", "mode-draw");
+      if (drawBtnEl) {
+        drawBtnEl.classList.remove("draw-prominent");
+        drawBtnEl.textContent = "🎨 Draw";
+      }
+
+      if (!card) {
+        freeResponseInput.placeholder = isGameMaster ? "Type your Game Master response..." : "Type your response...";
+        return;
+      }
+
+      const mode = getCardMode(card);
+      const deckLower = (card.deck || "").toLowerCase();
+
+      if (mode === "mc") {
+        if (!isGameMaster) {
+          frBox.classList.add("mode-mc-player");
+        }
+        freeResponseInput.placeholder = "Multiple choice active (free response optional)...";
+      } else if (mode === "free") {
+        frBox.classList.add("mode-free");
+        if (deckLower.includes("witless wagers")) {
+          freeResponseInput.placeholder = "Enter your numeric wager...";
+        } else if (deckLower.includes("haiku")) {
+          freeResponseInput.placeholder = "Write your haiku line...";
+        } else {
+          freeResponseInput.placeholder = "Type your free response...";
+        }
+      } else if (mode === "draw" || mode === "draw_live") {
+        frBox.classList.add("mode-draw");
+        if (drawBtnEl) {
+          drawBtnEl.classList.add("draw-prominent");
+          drawBtnEl.textContent = mode === "draw_live" ? "🎨 Draw Live Clue" : "🎨 Tap to Draw Clue";
+        }
+        freeResponseInput.placeholder = "Optional caption or guess...";
+      } else {
+        freeResponseInput.placeholder = isGameMaster ? "Type your Game Master response..." : "Type your response...";
+      }
+    }
+
     function renderState(state) {
       if (state && state.status === "ended" && !isGameMaster) {
         showStartScreen();
@@ -4628,6 +4727,7 @@
           ? "Pick a deck above to draw a card automatically."
           : "Waiting for the Game Master to draw the first card...";
         cardPromptEl.classList.add("waiting-msg");
+        applyCardModeUI(null);
         answerBoxEl.classList.remove("visible", "gm-peek", "obscured");
         answerTextEl.textContent = "";
         if (isGameMaster) revealBtn.disabled = true;
@@ -4635,6 +4735,7 @@
         buzzBtn.title = "Buzz In!";
       } else {
         const card = allCards[state.cardIndex];
+        applyCardModeUI(card);
         cardPromptEl.classList.remove("waiting-msg");
         cardDeckEl.textContent = card.deck || "Card";
         cardCounterEl.textContent = `#${state.cardIndex + 1}`;
@@ -6242,7 +6343,8 @@
             options: [r[5], r[6], r[7], r[8]]
               .map(v => (v || "").trim())
               .filter(Boolean),
-            reference: (r[9] || "").trim()
+            reference: (r[9] || "").trim(),
+            mode: (r[10] || "").trim()
           }));
 
         decks = [...new Set(allCards.map(c => c.deck))];
