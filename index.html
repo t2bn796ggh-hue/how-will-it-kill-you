@@ -5026,23 +5026,27 @@
         cardCounterEl.textContent = `#${state.cardIndex + 1}`;
 
         const ldActiveCard = !!(state.liveDraw && state.liveDraw.active && (state.liveDraw.cardIndex === undefined || state.liveDraw.cardIndex === state.cardIndex));
+        const isDrawLiveRound = !!(isDrawLiveCard(card) || ldActiveCard);
         const myKeyCard = playerName ? sanitizeKey(playerName) : (isGameMaster ? "_gm" : "");
         const isChosenDrawer = !!(ldActiveCard && myKeyCard && state.liveDraw.drawerKey === myKeyCard);
 
-        if (ldActiveCard && !isChosenDrawer && !state.revealed) {
-          cardTitleEl.textContent = "🔒 Secret Draw Live Clue";
-          cardPromptEl.textContent = `Only ${state.liveDraw.drawerName || "the selected drawer"} can see this clue. Watch the live canvas and buzz in to guess!`;
+        if (isDrawLiveRound && !state.revealed) {
+          cardTitleEl.textContent = "🎨 Draw Live";
+          cardPromptEl.textContent = ldActiveCard
+            ? `Secret clue sent only to ${state.liveDraw.drawerName || "the selected drawer"}. Watch the live canvas and buzz in to guess!`
+            : "Selecting a drawer for this Draw Live round...";
+          cardImageEl.src = "";
+          cardImageEl.classList.add("hidden");
         } else {
           cardTitleEl.textContent = card.title || "";
           cardPromptEl.textContent = card.prompt || "";
-        }
-
-        if (card.imageUrl) {
-          cardImageEl.src = card.imageUrl;
-          cardImageEl.classList.remove("hidden");
-        } else {
-          cardImageEl.src = "";
-          cardImageEl.classList.add("hidden");
+          if (card.imageUrl) {
+            cardImageEl.src = card.imageUrl;
+            cardImageEl.classList.remove("hidden");
+          } else {
+            cardImageEl.src = "";
+            cardImageEl.classList.add("hidden");
+          }
         }
 
         // Always show multiple choice when card has options
@@ -5056,7 +5060,7 @@
           lastCardIndexForPeek = state.cardIndex;
         }
 
-        // Answer Box: Revealed to everyone OR obscured GM Peek
+        // Answer Box: Revealed to everyone OR obscured GM Peek (hidden on unrevealed Draw Live rounds)
         if (state.revealed && card.answer) {
           answerTextEl.textContent = card.answer;
           answerLabelEl.textContent = "Answer";
@@ -5066,7 +5070,7 @@
             revealBtn.textContent = "Hide Answer";
             revealBtn.disabled = false;
           }
-        } else if (isGameMaster && card.answer) {
+        } else if (isGameMaster && card.answer && !isDrawLiveRound) {
           answerTextEl.textContent = card.answer;
           answerLabelEl.textContent = gmPeekUnobscured
             ? "GM Peek — Tap to Hide"
@@ -6426,7 +6430,7 @@
       const chosenName = (scores[chosenKey] && scores[chosenKey].name) || playerName || "Game Master";
       const now = Date.now();
       const roundId = `ld_${state.cardIndex}_${cursor}_${now}`;
-      const clueText = [card.title, card.prompt].filter(Boolean).join(" — ") || card.answer || "Draw the clue!";
+      const clueText = card.answer || [card.title, card.prompt].filter(Boolean).join(" — ") || "Draw the clue!";
 
       lastAutoArmedCardToken = token;
       const newLiveDraw = {
@@ -6538,8 +6542,9 @@
           drawBackdrop.classList.remove("hidden");
           lockPageScrollForDraw();
         }
-        if (isDrawer && secretBox && secretText && ld.secretClue) {
-          secretText.textContent = ld.secretClue;
+        const drawerClue = ld.secretClue || (currentState && allCards[currentState.cardIndex] && (allCards[currentState.cardIndex].answer || allCards[currentState.cardIndex].prompt)) || "";
+        if (isDrawer && secretBox && secretText && drawerClue) {
+          secretText.textContent = drawerClue;
           secretBox.classList.remove("hidden");
         } else if (!isDrawer && secretBox) {
           secretBox.classList.add("hidden");
