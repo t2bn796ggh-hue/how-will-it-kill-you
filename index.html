@@ -4093,11 +4093,14 @@
         return;
       }
 
+      const activeCard = (currentState && currentState.cardIndex >= 0 && allCards[currentState.cardIndex]) || null;
+      const isHaikuDeck = !!(activeCard && (activeCard.deck || "").toLowerCase().includes("haiku"));
+
       const payload = {
         name: authorName,
         text,
         isGM: isGameMaster,
-        revealed: !isDrawLiveActive,
+        revealed: (!isDrawLiveActive && !isHaikuDeck),
         ts: Date.now()
       };
 
