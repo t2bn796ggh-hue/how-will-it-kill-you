@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1096,21 +1097,52 @@
 
     .fr-input:focus { border-color: var(--secondary); }
 
+    .fr-input-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+    }
+
     .fr-submit-btn {
-      background: var(--secondary);
-      color: #fff;
+      width: 44px;
+      height: 44px;
+      min-width: 44px;
+      padding: 0;
       border: none;
-      border-radius: 10px;
-      padding: 10px 32px;
-      min-width: 120px;
-      font-weight: 700;
-      font-size: 0.9rem;
+      border-radius: 50%;
+      background: transparent;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      transition: transform 0.1s ease, filter 0.15s ease, opacity 0.15s ease;
+    }
+
+    .fr-submit-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+    }
+
+    .fr-submit-btn:hover:not(:disabled) {
+      transform: scale(1.06);
+    }
+
+    .fr-submit-btn:active:not(:disabled) {
+      transform: scale(0.92);
     }
 
     .fr-submit-btn:disabled {
-      opacity: 0.5;
+      opacity: 0.45;
+      filter: grayscale(0.75);
       cursor: not-allowed;
+      box-shadow: none;
     }
 
     .fr-status {
@@ -2609,7 +2641,7 @@
         <button id="rulesBtn" class="rules-btn hidden" title="View game rules" aria-label="View game rules">📜 Rules</button>
         <div id="crownGmWrap" class="crown-gm-wrap hidden">
           <button id="crownGMBtn" class="crown-gm-btn" title="Game Master Menu" aria-label="Game Master Menu">
-            <img src="./gmbutton.png" alt="Game Master" />
+            <img src="./gmbutton.jpg" alt="Game Master" />
           </button>
           <div id="gmHoverMenu" class="gm-hover-menu hidden" role="menu" aria-label="Game Master Options">
             <button id="gmHoverChooseGM" type="button" class="gm-hover-item" role="menuitem"><span>👑 Choose New GM</span></button>
@@ -2741,9 +2773,13 @@
         <button id="openPlayerVoteBtn" type="button" class="vote-trigger-btn">Vote Now</button>
       </div>
       <div class="fr-row">
-        <input id="freeResponseInput" class="fr-input" type="text" maxlength="200" placeholder="Type your response..." />
+        <div class="fr-input-row">
+          <input id="freeResponseInput" class="fr-input" type="text" maxlength="200" placeholder="Type your response..." />
+          <button id="submitResponseBtn" type="button" class="fr-submit-btn" title="Send response" aria-label="Send response">
+            <img src="./send.jpg" alt="Send" />
+          </button>
+        </div>
         <div class="fr-actions-row">
-          <button id="submitResponseBtn" class="fr-submit-btn">Send</button>
           <button id="openDrawBtn" type="button" class="draw-trigger-btn" title="Open Pictionary drawing pad">🎨 Draw</button>
           <button id="drawLiveBtn" type="button" class="draw-trigger-btn hidden" title="Pick a player to Draw Live (60s)" aria-label="Draw Live">🎨 Draw Live</button>
         </div>
