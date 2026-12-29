@@ -881,6 +881,10 @@
       display: block;
     }
 
+    .card-image-wrap.is-photo-reveal .card-image {
+      object-fit: cover;
+    }
+
     .photo-reveal-grid {
       position: absolute;
       inset: 0;
@@ -4445,6 +4449,9 @@
       if (!photoRevealGridEl) return;
       stopPhotoRevealLoop();
       const isPR = card && getCardMode(card) === "photo_reveal" && !!card.imageUrl;
+      if (cardImageWrapEl) {
+        cardImageWrapEl.classList.toggle("is-photo-reveal", !!isPR);
+      }
       if (!isPR || (state && state.revealed)) {
         photoRevealGridEl.classList.add("hidden");
         photoRevealGridEl.innerHTML = "";
