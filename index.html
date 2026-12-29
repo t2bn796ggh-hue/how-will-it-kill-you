@@ -5939,7 +5939,17 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       }
       const bonusFrBox = document.getElementById("bonusFreeResponseBox");
       if (bonusFrBox) {
-        bonusFrBox.classList.toggle("hidden", isGameMaster || !forcedFR);
+        bonusFrBox.classList.toggle("hidden", !forcedFR);
+      }
+
+      if (forcedFR && isGameMaster) {
+        const bonusStatusEl = document.getElementById("bonusFrStatus");
+        if (bonusStatusEl && !bonusStatusEl.textContent) {
+          const scoresObj = (state && state.scores) || {};
+          const totalPlayers = Object.keys(scoresObj).filter(k => scoresObj[k] && typeof scoresObj[k].name === "string").length;
+          const respCount = Object.values(responses || {}).filter(v => v && (typeof v.text === "string" || typeof v.imageData === "string")).length;
+          bonusStatusEl.textContent = `Submissions: ${respCount}${totalPlayers ? ` / ${totalPlayers}` : ""} — use Reveal, Reveal All, or Vote above.`;
+        }
       }
 
       // Sync Draw Live stage, countdown, guess-lock, and early-end check
@@ -5970,7 +5980,18 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
 
       // Sync Vote modal & banner for everyone (GM and all players)
       const votePhase = state && state.votePhase ? state.votePhase : null;
-      const hasVoteEntries = Object.keys(responses || {}).length > 0;
+      const responseEntries = Object.entries(responses || {}).filter(([, v]) => v && (typeof v.text === "string" || typeof v.imageData === "string"));
+      const hasVoteEntries = responseEntries.length > 0;
+      if (isGameMaster) {
+        if (revealAllResponsesBtn) {
+          revealAllResponsesBtn.classList.toggle("hidden", !hasVoteEntries);
+          revealAllResponsesBtn.disabled = !hasVoteEntries;
+        }
+        if (voteResponsesBtn) {
+          voteResponsesBtn.classList.toggle("hidden", !hasVoteEntries);
+          voteResponsesBtn.disabled = !hasVoteEntries;
+        }
+      }
       if (playerVoteBanner && playerVoteBannerText && openPlayerVoteBtn) {
         if (votePhase && votePhase.open && hasVoteEntries) {
           playerVoteBannerText.textContent = "🗳️ Free Response voting is open!";
@@ -8099,7 +8120,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       if (!bonusFrInput || !liveRef) return;
       const text = bonusFrInput.value.trim();
       if (!text) return;
-      const authorName = playerName || "";
+      const authorName = playerName || (isGameMaster ? "Game Master" : "");
       if (!authorName) {
         if (bonusFrStatus) bonusFrStatus.textContent = "Enter your name first to send a response.";
         return;
@@ -8108,7 +8129,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       set(gameSubRef(`responses/${key}`), {
         name: authorName,
         text,
-        isGM: false,
+        isGM: !!isGameMaster,
         revealed: false,
         ts: Date.now()
       }).then(() => {
