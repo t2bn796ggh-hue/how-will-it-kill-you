@@ -4018,7 +4018,7 @@
         newGameBtn.classList.add("hidden");
         dismissChallengeBtn.classList.add("hidden");
         const frBoxEl = document.getElementById("freeResponseBox");
-        if (frBoxEl) frBoxEl.classList.add("hidden");
+        if (frBoxEl) frBoxEl.classList.remove("hidden");
         gmResponsesListEl.classList.remove("hidden");
         revealAllResponsesBtn.classList.add("hidden");
         const openDrawBtnEl = document.getElementById("openDrawBtn"); if (openDrawBtnEl) openDrawBtnEl.classList.add("hidden");
@@ -5698,11 +5698,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         ovalFrBox.classList.toggle("hidden", !usesFR);
       }
 
-      if (!isGameMaster) {
-        frBox.classList.add("hidden");
-      } else {
-        frBox.classList.remove("hidden");
-      }
+      frBox.classList.remove("hidden");
 
       if (!card) {
         freeResponseInput.placeholder = isGameMaster ? "Type your Game Master response..." : "Type your response...";
@@ -6274,6 +6270,10 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       });
       if (Object.keys(updates).length > 0) {
         update(responsesRef, updates);
+      }
+      const activeCard = (currentState && currentState.cardIndex >= 0 && allCards[currentState.cardIndex]) || null;
+      if (isPhotoRevealCard(activeCard) && liveRef) {
+        update(liveRef, { revealed: true, updatedAt: Date.now() }).catch(() => {});
       }
     });
 
