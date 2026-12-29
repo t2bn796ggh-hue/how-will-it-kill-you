@@ -2605,6 +2605,23 @@
       cursor: pointer;
       white-space: nowrap;
     }
+    .draw-trigger-btn.is-active-toggle {
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      border-color: #86efac;
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(34, 197, 94, 0.55);
+    }
+    .bonus-fr-box {
+      margin-top: 10px;
+      background: linear-gradient(160deg, rgba(15, 32, 56, 0.96), rgba(10, 21, 38, 0.99));
+      border: 2px solid #c99b49;
+      border-radius: 16px;
+      padding: 12px 14px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
 
     .draw-modal {
       width: 100%;
@@ -3086,12 +3103,26 @@
         <div class="fr-actions-row">
           <button id="openDrawBtn" type="button" class="draw-trigger-btn hidden" title="Open 60s drawing round for all players">🎨 Draw</button>
           <button id="drawLiveBtn" type="button" class="draw-trigger-btn hidden" title="Pick a player to Draw Live (60s)" aria-label="Draw Live">🎨 Draw Live</button>
+          <button id="togglePlayerFrBtn" type="button" class="draw-trigger-btn hidden" title="Show or hide a bonus Free Response box for players">✍️ Free Response: OFF</button>
         </div>
       </div>
       <div id="freeResponseStatus" class="fr-status"></div>
       <div id="gmResponsesList" class="fr-list hidden">
         <div class="fr-empty">No responses yet for this card...</div>
       </div>
+    </section>
+
+    <section id="bonusFreeResponseBox" class="bonus-fr-box hidden" aria-label="Bonus Free Response">
+      <div class="fr-header">
+        <span>✍️ Free Response</span>
+      </div>
+      <div class="fr-input-row">
+        <input id="bonusFrInput" class="fr-input" type="text" maxlength="200" placeholder="Type your response..." />
+        <button id="bonusFrSubmitBtn" type="button" class="fr-submit-btn" title="Send response" aria-label="Send response">
+          <img src="./send.jpg" alt="Send" />
+        </button>
+      </div>
+      <div id="bonusFrStatus" class="fr-status"></div>
     </section>
 
 
@@ -3989,6 +4020,7 @@
         revealAllResponsesBtn.classList.remove("hidden");
         const openDrawBtnEl = document.getElementById("openDrawBtn"); if (openDrawBtnEl) openDrawBtnEl.classList.remove("hidden");
         if (drawLiveBtn) drawLiveBtn.classList.remove("hidden");
+        const toggleFrBtnEl = document.getElementById("togglePlayerFrBtn"); if (toggleFrBtnEl) toggleFrBtnEl.classList.remove("hidden");
         voteResponsesBtn.classList.remove("hidden");
         clearResponsesBtn.classList.remove("hidden");
         becomeGMBtn.classList.add("hidden");
@@ -4023,6 +4055,7 @@
         revealAllResponsesBtn.classList.add("hidden");
         const openDrawBtnEl = document.getElementById("openDrawBtn"); if (openDrawBtnEl) openDrawBtnEl.classList.add("hidden");
         if (drawLiveBtn) drawLiveBtn.classList.add("hidden");
+        const toggleFrBtnPlayer = document.getElementById("togglePlayerFrBtn"); if (toggleFrBtnPlayer) toggleFrBtnPlayer.classList.add("hidden");
         voteResponsesBtn.classList.add("hidden");
         clearResponsesBtn.classList.add("hidden");
         timer30Btn.disabled = true;
@@ -5009,6 +5042,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         responses: null,
         votePhase: null,
         liveDraw: null,
+        freeResponseForced: false,
         photoReveal: (allCards[cardIdx] && getCardMode(allCards[cardIdx]) === "photo_reveal")
           ? {
               startedAt: Date.now(),
@@ -5894,6 +5928,17 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       // Clear local response input/status when a new card is drawn
       if (!state || Object.keys(responses).length === 0) {
         freeResponseStatusEl.textContent = "";
+      }
+
+      const forcedFR = !!(state && state.freeResponseForced);
+      const toggleFrBtnSync = document.getElementById("togglePlayerFrBtn");
+      if (toggleFrBtnSync) {
+        toggleFrBtnSync.textContent = forcedFR ? "✍️ Free Response: ON" : "✍️ Free Response: OFF";
+        toggleFrBtnSync.classList.toggle("is-active-toggle", forcedFR);
+      }
+      const bonusFrBox = document.getElementById("bonusFreeResponseBox");
+      if (bonusFrBox) {
+        bonusFrBox.classList.toggle("hidden", isGameMaster || !forcedFR);
       }
 
       // Sync Draw Live stage, countdown, guess-lock, and early-end check
@@ -8029,6 +8074,61 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       }
     }
     renderLobbyIconPicker();
+    const togglePlayerFrBtn = document.getElementById("togglePlayerFrBtn");
+    const bonusFrInput = document.getElementById("bonusFrInput");
+    const bonusFrSubmitBtn = document.getElementById("bonusFrSubmitBtn");
+    const bonusFrStatus = document.getElementById("bonusFrStatus");
+
+    if (togglePlayerFrBtn) {
+      togglePlayerFrBtn.addEventListener("click", () => {
+        if (!isGameMaster || !liveRef) return;
+        const nextVal = !(currentState && currentState.freeResponseForced);
+        update(liveRef, {
+          freeResponseForced: nextVal,
+          updatedAt: Date.now()
+        }).then(() => {
+          showStatus(nextVal ? "Player Free Response box shown" : "Player Free Response box hidden");
+        }).catch(err => {
+          showStatus("Error toggling Free Response: " + err.message);
+        });
+      });
+    }
+
+    function submitBonusFreeResponse() {
+      if (!bonusFrInput || !liveRef) return;
+      const text = bonusFrInput.value.trim();
+      if (!text) return;
+      const authorName = playerName || "";
+      if (!authorName) {
+        if (bonusFrStatus) bonusFrStatus.textContent = "Enter your name first to send a response.";
+        return;
+      }
+      const key = sanitizeKey(authorName);
+      set(gameSubRef(`responses/${key}`), {
+        name: authorName,
+        text,
+        isGM: false,
+        revealed: false,
+        ts: Date.now()
+      }).then(() => {
+        bonusFrInput.value = "";
+        if (bonusFrStatus) bonusFrStatus.textContent = "Response submitted";
+        showStatus("Response submitted");
+      }).catch(err => {
+        if (bonusFrStatus) bonusFrStatus.textContent = "Error sending response: " + err.message;
+      });
+    }
+
+    if (bonusFrSubmitBtn) bonusFrSubmitBtn.addEventListener("click", submitBonusFreeResponse);
+    if (bonusFrInput) {
+      bonusFrInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.isComposing) {
+          e.preventDefault();
+          submitBonusFreeResponse();
+        }
+      });
+    }
+
     init();
   </script>
 </body>
