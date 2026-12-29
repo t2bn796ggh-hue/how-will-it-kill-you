@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -853,13 +852,47 @@
       color: #fff;
     }
 
+    .card-image-wrap {
+      position: relative;
+      width: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #0b1220;
+      border: 1px solid var(--card-border);
+    }
+
+    .card-image-wrap.hidden {
+      display: none !important;
+    }
+
     .card-image {
       width: 100%;
       max-height: 280px;
       object-fit: contain;
       border-radius: 12px;
       background: #0b1220;
-      border: 1px solid var(--card-border);
+      display: block;
+    }
+
+    .photo-reveal-grid {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, 1fr);
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .photo-reveal-tile {
+      background: linear-gradient(145deg, #10203a, #0b1526);
+      border: 1px solid rgba(201, 155, 73, 0.25);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    .photo-reveal-tile.is-open {
+      opacity: 0;
+      transform: scale(0.85);
     }
 
     .card-prompt {
@@ -2712,7 +2745,10 @@
           <span id="cardCounter"></span>
         </div>
         <div id="cardTitle" class="card-title"></div>
-        <img id="cardImage" class="card-image hidden" alt="Card clue" />
+        <div id="cardImageWrap" class="card-image-wrap hidden">
+          <img id="cardImage" class="card-image" alt="Card clue" />
+          <div id="photoRevealGrid" class="photo-reveal-grid hidden" aria-hidden="true"></div>
+        </div>
         <div id="cardPrompt" class="card-prompt waiting-msg">Waiting for the Game Master to draw the first card...</div>
 
         <!-- Shared Answer Box (Revealed just below the question, or GM Peek) -->
@@ -3526,7 +3562,9 @@
     const cardDeckEl = document.getElementById("cardDeck");
     const cardCounterEl = document.getElementById("cardCounter");
     const cardTitleEl = document.getElementById("cardTitle");
+    const cardImageWrapEl = document.getElementById("cardImageWrap");
     const cardImageEl = document.getElementById("cardImage");
+    const photoRevealGridEl = document.getElementById("photoRevealGrid");
     const cardPromptEl = document.getElementById("cardPrompt");
     const choicesBoxEl = document.getElementById("choicesBox");
     const choicesHintEl = document.getElementById("choicesHint");
@@ -4201,15 +4239,20 @@
         if (!result || !result.committed) return;
         const now = Date.now();
         const endAt = currentState && typeof currentState.timerEndAt === "number" ? currentState.timerEndAt : 0;
+        const buzzUpdates = {};
         if (endAt > now) {
           const remainingMs = endAt - now;
           const durationMs = (currentState && currentState.timerDurationMs) || TIMER_30_MS;
-          update(liveRef, {
-            timerEndAt: 0,
-            timerPausedRemainingMs: remainingMs,
-            timerDurationMs: durationMs,
-            updatedAt: now
-          });
+          buzzUpdates.timerEndAt = 0;
+          buzzUpdates.timerPausedRemainingMs = remainingMs;
+          buzzUpdates.timerDurationMs = durationMs;
+        }
+        if (currentState && currentState.photoReveal && !currentState.photoReveal.pausedAt) {
+          buzzUpdates["photoReveal/pausedAt"] = now;
+        }
+        if (Object.keys(buzzUpdates).length > 0) {
+          buzzUpdates.updatedAt = now;
+          update(liveRef, buzzUpdates);
         }
       });
     });
@@ -4365,6 +4408,83 @@
       prevBtn.disabled = historyCursor <= 0;
     }
 
+    // 8x8 Photo Reveal helpers (synced via Firebase photoReveal object, rendered locally)
+    let photoRevealInterval = null;
+    let lastPhotoRevealToken = null;
+    const PHOTO_REVEAL_DEFAULT_MS = 32000; // 64 tiles @ 0.5s each
+
+    function buildPhotoRevealOrder() {
+      const order = Array.from({ length: 64 }, (_, i) => i);
+      for (let i = order.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [order[i], order[j]] = [order[j], order[i]];
+      }
+      return order;
+    }
+
+    function stopPhotoRevealLoop() {
+      if (photoRevealInterval) {
+        clearInterval(photoRevealInterval);
+        photoRevealInterval = null;
+      }
+    }
+
+    function syncPhotoRevealGrid(state, card) {
+      if (!photoRevealGridEl) return;
+      stopPhotoRevealLoop();
+      const isPR = card && getCardMode(card) === "photo_reveal" && !!card.imageUrl;
+      if (!isPR || (state && state.revealed)) {
+        photoRevealGridEl.classList.add("hidden");
+        photoRevealGridEl.innerHTML = "";
+        lastPhotoRevealToken = null;
+        return;
+      }
+
+      const pr = state && state.photoReveal ? state.photoReveal : null;
+      if (!pr || !pr.startedAt || !Array.isArray(pr.order)) {
+        photoRevealGridEl.classList.remove("hidden");
+        if (photoRevealGridEl.children.length !== 64) {
+          photoRevealGridEl.innerHTML = "";
+          for (let i = 0; i < 64; i++) {
+            const tile = document.createElement("div");
+            tile.className = "photo-reveal-tile";
+            photoRevealGridEl.appendChild(tile);
+          }
+        }
+        return;
+      }
+
+      const token = `${state.cardIndex}_${pr.startedAt}`;
+      if (token !== lastPhotoRevealToken || photoRevealGridEl.children.length !== 64) {
+        lastPhotoRevealToken = token;
+        photoRevealGridEl.innerHTML = "";
+        for (let i = 0; i < 64; i++) {
+          const tile = document.createElement("div");
+          tile.className = "photo-reveal-tile";
+          photoRevealGridEl.appendChild(tile);
+        }
+      }
+      photoRevealGridEl.classList.remove("hidden");
+
+      const updateTiles = () => {
+        const effectiveNow = pr.pausedAt ? pr.pausedAt : Date.now();
+        const elapsed = Math.max(0, effectiveNow - pr.startedAt - (pr.pausedTotalMs || 0));
+        const duration = pr.durationMs || PHOTO_REVEAL_DEFAULT_MS;
+        const tilesToOpen = Math.min(64, Math.floor((elapsed / duration) * 64));
+        const openSet = new Set(pr.order.slice(0, tilesToOpen));
+        const children = photoRevealGridEl.children;
+        for (let i = 0; i < children.length; i++) {
+          children[i].classList.toggle("is-open", openSet.has(i));
+        }
+        if (tilesToOpen >= 64) stopPhotoRevealLoop();
+      };
+
+      updateTiles();
+      if (!pr.pausedAt) {
+        photoRevealInterval = setInterval(updateTiles, 200);
+      }
+    }
+
     function pushCardToLive(cardIdx, extraUpdates = {}) {
       update(liveRef, {
         cardIndex: cardIdx,
@@ -4386,6 +4506,15 @@
         responses: null,
         votePhase: null,
         liveDraw: null,
+        photoReveal: (allCards[cardIdx] && getCardMode(allCards[cardIdx]) === "photo_reveal")
+          ? {
+              startedAt: Date.now(),
+              durationMs: PHOTO_REVEAL_DEFAULT_MS,
+              pausedAt: null,
+              pausedTotalMs: 0,
+              order: buildPhotoRevealOrder()
+            }
+          : null,
         lastAutoChoiceGrade: null,
         updatedAt: Date.now(),
         cardHistory,
@@ -5026,6 +5155,10 @@
     function getCardMode(card) {
       if (!card) return "default";
       const explicit = (card.mode || "").toLowerCase().trim();
+      const norm = explicit.replace(/[^a-z0-9]/g, "");
+      if (norm === "photoreveal" || norm === "revealphoto" || norm === "slowreveal") {
+        return "photo_reveal";
+      }
       if (explicit === "draw" || explicit === "draw_live" || explicit === "free" || explicit === "mc") {
         return explicit;
       }
@@ -5262,7 +5395,9 @@
         cardDeckEl.textContent = "—";
         cardCounterEl.textContent = "";
         cardTitleEl.textContent = "";
+        if (cardImageWrapEl) cardImageWrapEl.classList.add("hidden");
         cardImageEl.classList.add("hidden");
+        syncPhotoRevealGrid(null, null);
         choicesBoxEl.classList.add("hidden");
         cardPromptEl.textContent = isGameMaster
           ? "Pick a deck above to draw a card automatically."
@@ -5293,16 +5428,22 @@
             ? `Secret clue sent only to ${state.liveDraw.drawerName || "the selected drawer"}. Watch the live canvas and buzz in to guess!`
             : "Selecting a drawer for this Draw Live round...";
           cardImageEl.src = "";
+          if (cardImageWrapEl) cardImageWrapEl.classList.add("hidden");
           cardImageEl.classList.add("hidden");
+          syncPhotoRevealGrid(null, null);
         } else {
           cardTitleEl.textContent = card.title || "";
           cardPromptEl.textContent = card.prompt || "";
           if (card.imageUrl) {
             cardImageEl.src = card.imageUrl;
+            if (cardImageWrapEl) cardImageWrapEl.classList.remove("hidden");
             cardImageEl.classList.remove("hidden");
+            syncPhotoRevealGrid(state, card);
           } else {
             cardImageEl.src = "";
+            if (cardImageWrapEl) cardImageWrapEl.classList.add("hidden");
             cardImageEl.classList.add("hidden");
+            syncPhotoRevealGrid(null, null);
           }
         }
 
@@ -5511,6 +5652,11 @@
 
       if (pausedMs > 0) {
         updates.timerEndAt = now + pausedMs;
+      }
+      if (currentState && currentState.photoReveal && currentState.photoReveal.pausedAt) {
+        const addedPause = Math.max(0, now - currentState.photoReveal.pausedAt);
+        updates["photoReveal/pausedTotalMs"] = (currentState.photoReveal.pausedTotalMs || 0) + addedPause;
+        updates["photoReveal/pausedAt"] = null;
       }
 
       if (buzzedName) {
