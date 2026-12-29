@@ -747,8 +747,8 @@
     .card-challenge-tab {
       position: absolute;
       bottom: -18px;
-      left: 50%;
-      transform: translateX(-50%);
+      left: 26px;
+      transform: none;
       z-index: 15;
       border: 1.5px solid rgba(216, 180, 254, 0.85);
       background: linear-gradient(135deg, #7e22ce, #581c87);
@@ -792,18 +792,18 @@
     @media (hover: hover) and (pointer: fine) {
       .card-challenge-tab:hover:not(:disabled) {
         z-index: 25;
-        transform: translateX(-50%) translateY(-4px) scale(2);
+        transform: translateY(-4px) scale(1.65);
       }
 
       .card-challenge-tab:hover:not(:disabled)::after {
         opacity: 1;
-        transform: translateX(-50%) translateY(0) scale(0.5);
+        transform: translateX(-50%) translateY(0) scale(0.6);
       }
     }
 
     .card-challenge-tab:active:not(:disabled) {
       z-index: 25;
-      transform: translateX(-50%) translateY(-4px) scale(2);
+      transform: translateY(-4px) scale(1.65);
     }
 
     .card-challenge-tab:active:not(:disabled)::after {
@@ -1092,6 +1092,61 @@
     }
 
     /* Free Response Section */
+    .card-oval-fr {
+      position: absolute;
+      bottom: -22px;
+      left: 76px;
+      right: 16px;
+      z-index: 16;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: linear-gradient(180deg, rgba(15, 32, 56, 0.98), rgba(10, 21, 38, 0.99));
+      border: 2px solid #c99b49;
+      border-radius: 999px;
+      padding: 3px 6px 3px 14px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65);
+    }
+
+    .card-oval-fr .fr-input {
+      background: transparent;
+      border: none;
+      padding: 5px 4px;
+      font-size: 0.88rem;
+      min-width: 0;
+    }
+
+    .card-oval-fr .fr-submit-btn {
+      width: 34px;
+      height: 34px;
+      min-width: 34px;
+    }
+
+    .draw-live-player-fr {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1.5px solid #c99b49;
+      border-radius: 999px;
+      padding: 4px 6px 4px 14px;
+    }
+
+    .draw-live-player-fr .fr-input {
+      background: transparent;
+      border: none;
+      padding: 5px 4px;
+      font-size: 0.88rem;
+      min-width: 0;
+    }
+
+    .draw-live-player-fr .fr-submit-btn {
+      width: 36px;
+      height: 36px;
+      min-width: 36px;
+    }
+
     .free-response {
       background: rgba(30, 41, 59, 0.92);
       backdrop-filter: blur(4px);
@@ -2788,6 +2843,12 @@
         </div>
       </div>
       <button id="challengeBtn" type="button" class="card-challenge-tab" title="Challenge!" aria-label="Challenge">🥊</button>
+      <div id="cardOvalFrBox" class="card-oval-fr hidden">
+        <input id="freeResponseInput" class="fr-input" type="text" maxlength="200" placeholder="Type your response..." />
+        <button id="submitResponseBtn" type="button" class="fr-submit-btn" title="Send response" aria-label="Send response">
+          <img src="./send.jpg" alt="Send" />
+        </button>
+      </div>
     </main>
 
 
@@ -2810,6 +2871,12 @@
         <span id="liveDrawProgress">Guesses: 0 / 0</span>
         <button id="endDrawLiveBtn" type="button" class="clear-buzz-btn hidden">End Round Now</button>
       </div>
+      <div id="liveDrawPlayerFrBox" class="draw-live-player-fr hidden">
+        <input id="liveDrawPlayerFrInput" class="fr-input" type="text" maxlength="200" placeholder="Type your guess..." />
+        <button id="liveDrawPlayerFrSubmitBtn" type="button" class="fr-submit-btn" title="Send guess" aria-label="Send guess">
+          <img src="./send.jpg" alt="Send" />
+        </button>
+      </div>
     </section>
 
     <!-- Shared: Free Response Section (Players + Game Master type; GM sees all submissions) -->
@@ -2827,14 +2894,8 @@
         <button id="openPlayerVoteBtn" type="button" class="vote-trigger-btn">Vote Now</button>
       </div>
       <div class="fr-row">
-        <div class="fr-input-row">
-          <input id="freeResponseInput" class="fr-input" type="text" maxlength="200" placeholder="Type your response..." />
-          <button id="submitResponseBtn" type="button" class="fr-submit-btn" title="Send response" aria-label="Send response">
-            <img src="./send.jpg" alt="Send" />
-          </button>
-        </div>
         <div class="fr-actions-row">
-          <button id="openDrawBtn" type="button" class="draw-trigger-btn" title="Open Pictionary drawing pad">🎨 Draw</button>
+          <button id="openDrawBtn" type="button" class="draw-trigger-btn hidden" title="Open 60s drawing round for all players">🎨 Draw</button>
           <button id="drawLiveBtn" type="button" class="draw-trigger-btn hidden" title="Pick a player to Draw Live (60s)" aria-label="Draw Live">🎨 Draw Live</button>
         </div>
       </div>
@@ -3052,7 +3113,7 @@
       <div class="draw-canvas-wrap">
         <canvas id="drawCanvas" width="400" height="300"></canvas>
       </div>
-      <input id="drawCaptionInput" class="fr-input" type="text" maxlength="100" placeholder="Optional caption (e.g. a guess or title)..." />
+      <input id="drawCaptionInput" class="fr-input hidden" type="text" maxlength="100" placeholder="Optional caption (e.g. a guess or title)..." />
       <div id="drawStatus" class="fr-status"></div>
       <button id="submitArtworkBtn" type="button" class="submit-artwork-btn">Submit Artwork</button>
     </div>
@@ -3712,6 +3773,7 @@
         dismissChallengeBtn.classList.remove("hidden");
         gmResponsesListEl.classList.remove("hidden");
         revealAllResponsesBtn.classList.remove("hidden");
+        if (openDrawBtn) openDrawBtn.classList.remove("hidden");
         if (drawLiveBtn) drawLiveBtn.classList.remove("hidden");
         voteResponsesBtn.classList.remove("hidden");
         clearResponsesBtn.classList.remove("hidden");
@@ -3743,6 +3805,7 @@
         dismissChallengeBtn.classList.add("hidden");
         gmResponsesListEl.classList.remove("hidden");
         revealAllResponsesBtn.classList.add("hidden");
+        if (openDrawBtn) openDrawBtn.classList.add("hidden");
         if (drawLiveBtn) drawLiveBtn.classList.add("hidden");
         voteResponsesBtn.classList.add("hidden");
         clearResponsesBtn.classList.add("hidden");
@@ -5316,8 +5379,19 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       return "default";
     }
 
+    function cardUsesFreeResponse(card) {
+      if (!card) return false;
+      const mode = getCardMode(card);
+      if (mode === "mc") return false;
+      if (mode === "free" || mode === "photo_reveal") return true;
+      const deck = (card.deck || "").toLowerCase();
+      if (deck.includes("haiku") || deck.includes("witless") || deck.includes("definition")) return true;
+      return false;
+    }
+
     function applyCardModeUI(card) {
       const frBox = document.getElementById("freeResponseBox");
+      const ovalFrBox = document.getElementById("cardOvalFrBox");
       const drawBtnEl = document.getElementById("openDrawBtn");
       if (!frBox) return;
 
@@ -5325,6 +5399,17 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       if (drawBtnEl) {
         drawBtnEl.classList.remove("draw-prominent");
         drawBtnEl.textContent = "🎨 Draw";
+      }
+
+      const usesFR = cardUsesFreeResponse(card);
+      if (ovalFrBox) {
+        ovalFrBox.classList.toggle("hidden", !usesFR);
+      }
+
+      if (!isGameMaster) {
+        frBox.classList.toggle("hidden", !usesFR);
+      } else {
+        frBox.classList.remove("hidden");
       }
 
       if (!card) {
@@ -5339,7 +5424,6 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         if (!isGameMaster) {
           frBox.classList.add("mode-mc-player");
         }
-        freeResponseInput.placeholder = "Multiple choice active (free response optional)...";
       } else if (mode === "free") {
         frBox.classList.add("mode-free");
         if (deckLower.includes("witless wagers")) {
@@ -5354,11 +5438,10 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         freeResponseInput.placeholder = "Type your guess (resubmit anytime to update)...";
       } else if (mode === "draw" || mode === "draw_live") {
         frBox.classList.add("mode-draw");
-        if (drawBtnEl) {
+        if (drawBtnEl && isGameMaster) {
           drawBtnEl.classList.add("draw-prominent");
-          drawBtnEl.textContent = mode === "draw_live" ? "🎨 Draw Live Clue" : "🎨 Tap to Draw Clue";
+          drawBtnEl.textContent = mode === "draw_live" ? "🎨 Draw Live Clue" : "🎨 Draw (60s All)";
         }
-        freeResponseInput.placeholder = "Optional caption or guess...";
       } else {
         freeResponseInput.placeholder = isGameMaster ? "Type your Game Master response..." : "Type your response...";
       }
@@ -5497,6 +5580,26 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
 
       // Sync Draw Live stage, countdown, guess-lock, and early-end check
       syncDrawLiveUI(state);
+
+      // Sync GM-triggered 60s Group Draw dialog for players
+      const gd = state && state.groupDraw ? state.groupDraw : null;
+      const gdActive = !!(gd && gd.active && Date.now() < (gd.endsAt || 0));
+      if (!isGameMaster && gdActive && drawBackdrop && drawBackdrop.classList.contains("hidden")) {
+        drawStrokes = [];
+        redrawCanvas();
+        if (drawStatus) drawStatus.textContent = "60s group drawing round! Submit your artwork before time runs out.";
+        if (submitArtworkBtn) submitArtworkBtn.disabled = false;
+        drawBackdrop.classList.remove("hidden");
+        lockPageScrollForDraw();
+      } else if (!isGameMaster && !gdActive && drawBackdrop && !drawBackdrop.classList.contains("hidden")) {
+        const ldNow = state && state.liveDraw ? state.liveDraw : null;
+        const myKeyNow = playerName ? sanitizeKey(playerName) : "";
+        const isLiveDrawerNow = !!(ldNow && ldNow.active && ldNow.drawerKey === myKeyNow);
+        if (!isLiveDrawerNow) {
+          drawBackdrop.classList.add("hidden");
+          unlockPageScrollAfterDraw();
+        }
+      }
 
             // Render Game Master's live list of all submitted free responses
       renderResponses(responses);
@@ -6771,15 +6874,26 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
 
     if (openDrawBtn && drawBackdrop) {
       openDrawBtn.addEventListener("click", () => {
-        if (!isGameMaster && !playerName) {
-          freeResponseStatusEl.textContent = "Enter your name above first to draw.";
-          return;
-        }
-        drawStatus.style.color = "#93c5fd";
-        drawStatus.textContent = "";
-        submitArtworkBtn.disabled = false;
-        drawBackdrop.classList.remove("hidden");
-        lockPageScrollForDraw();
+        if (!isGameMaster || !liveRef) return;
+        const now = Date.now();
+        const endsAt = now + TIMER_60_MS;
+        const roundId = "grp_draw_" + now;
+        update(liveRef, {
+          timerEndAt: endsAt,
+          timerPausedRemainingMs: 0,
+          timerDurationMs: TIMER_60_MS,
+          groupDraw: {
+            active: true,
+            roundId,
+            startedAt: now,
+            endsAt
+          },
+          updatedAt: now
+        }).then(() => {
+          showStatus("🎨 60s Draw dialog opened for all players!");
+        }).catch((err) => {
+          showStatus("Error opening draw round: " + err.message);
+        });
       });
     }
 
@@ -7319,6 +7433,26 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       });
     }
 
+    const liveDrawPlayerFrBox = document.getElementById("liveDrawPlayerFrBox");
+    const liveDrawPlayerFrInput = document.getElementById("liveDrawPlayerFrInput");
+    const liveDrawPlayerFrSubmitBtn = document.getElementById("liveDrawPlayerFrSubmitBtn");
+    if (liveDrawPlayerFrBox && !isGameMaster) {
+      liveDrawPlayerFrBox.classList.remove("hidden");
+    }
+    if (liveDrawPlayerFrSubmitBtn && liveDrawPlayerFrInput) {
+      liveDrawPlayerFrSubmitBtn.addEventListener("click", () => {
+        if (liveGuessInput) liveGuessInput.value = liveDrawPlayerFrInput.value;
+        submitLiveDrawGuess();
+        liveDrawPlayerFrInput.value = "";
+      });
+      liveDrawPlayerFrInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          if (liveGuessInput) liveGuessInput.value = liveDrawPlayerFrInput.value;
+          submitLiveDrawGuess();
+          liveDrawPlayerFrInput.value = "";
+        }
+      });
+    }
     if (liveGuessSubmitBtn) liveGuessSubmitBtn.addEventListener("click", submitLiveDrawGuess);
     if (liveGuessInput) {
       liveGuessInput.addEventListener("keydown", (e) => {
