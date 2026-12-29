@@ -1533,6 +1533,32 @@
       gap: 4px;
       z-index: 1350;
     }
+    .gm-side-panel {
+      position: absolute;
+      top: 0;
+      left: calc(100% + 10px);
+      min-width: 220px;
+      max-width: 270px;
+      background: linear-gradient(160deg, rgba(15, 32, 56, 0.98), rgba(10, 21, 38, 0.99));
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1.5px solid #c99b49;
+      border-radius: 14px;
+      padding: 8px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.82);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      z-index: 1360;
+    }
+    @media (max-width: 640px) {
+      .gm-side-panel {
+        top: calc(100% + 8px);
+        left: 0;
+        right: 0;
+        max-width: none;
+      }
+    }
     .gm-hover-divider {
       height: 1px;
       background: rgba(201, 155, 73, 0.24);
@@ -2822,7 +2848,7 @@
               <button id="gmHoverEndGame" type="button" class="gm-hover-item" role="menuitem" style="border-color:rgba(245,158,11,0.55);color:#fde68a;"><span><span class="gm-menu-icon">🏁</span>End This Game</span></button>
               <button id="gmHoverNewGame" type="button" class="gm-hover-item" role="menuitem" style="border-color:rgba(239,68,68,0.65);color:#fecaca;"><span><span class="gm-menu-icon">☠️</span>New Game</span></button>
             </div>
-            <div id="gmHoverChallengesPanel" class="hidden">
+            <div id="gmHoverChallengesPanel" class="gm-side-panel hidden" role="menu" aria-label="Challenges">
               <div class="gm-menu-subhead">
                 <button id="gmHoverChallengesBack" type="button" class="link-btn" style="text-decoration:none;color:#fde6b1;">← Back</button>
                 <span>Challenges</span>
@@ -2830,7 +2856,7 @@
               <button id="gmHoverGrantChallenges" type="button" class="gm-hover-item" role="menuitem"><span><span class="gm-menu-icon">🥊</span>Grant Challenge</span></button>
               <button id="gmHoverResetChallenges" type="button" class="gm-hover-item" role="menuitem"><span><span class="gm-menu-icon">🚩</span>Reset Challenges</span></button>
             </div>
-            <div id="gmHoverGMPanel" class="hidden">
+            <div id="gmHoverGMPanel" class="gm-side-panel hidden" role="menu" aria-label="Choose New GM">
               <div class="gm-menu-subhead">
                 <button id="gmHoverGMBack" type="button" class="link-btn" style="text-decoration:none;color:#fde6b1;">← Back</button>
                 <span>Choose New GM</span>
@@ -4242,6 +4268,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
     function setGMHoverMenuOpen(open) {
       if (!gmHoverMenuEl || !isGameMaster) return;
       gmHoverMenuEl.classList.toggle("hidden", !open);
+      if (!open) resetGMHoverPanels();
     }
 
     if (crownGmWrapEl && gmHoverMenuEl) {
@@ -4257,7 +4284,10 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         });
       }
       document.addEventListener("click", (e) => {
-        if (!crownGmWrapEl.contains(e.target)) setGMHoverMenuOpen(false);
+        if (!crownGmWrapEl.contains(e.target)) {
+          setGMHoverMenuOpen(false);
+          resetGMHoverPanels();
+        }
       });
     }
 
@@ -4305,14 +4335,16 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
             gmHoverGMList.appendChild(btn);
           });
         }
-        if (gmHoverMainPanel) gmHoverMainPanel.classList.add("hidden");
+        if (gmHoverChallengesPanel) gmHoverChallengesPanel.classList.add("hidden");
+        if (gmHoverMainPanel) gmHoverMainPanel.classList.remove("hidden");
         gmHoverGMPanel.classList.remove("hidden");
       });
     }
     if (gmHoverChallengesSubBtn) {
       gmHoverChallengesSubBtn.addEventListener("click", (e) => {
         e.stopPropagation();
-        if (gmHoverMainPanel) gmHoverMainPanel.classList.add("hidden");
+        if (gmHoverGMPanel) gmHoverGMPanel.classList.add("hidden");
+        if (gmHoverMainPanel) gmHoverMainPanel.classList.remove("hidden");
         if (gmHoverChallengesPanel) gmHoverChallengesPanel.classList.remove("hidden");
       });
     }
