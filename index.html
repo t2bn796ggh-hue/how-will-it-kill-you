@@ -1490,21 +1490,22 @@
       width: 44px;
       height: 44px;
       padding: 0;
-      background: transparent;
-      border: none;
-      border-radius: 0;
-      overflow: visible;
+      background: #0f2038;
+      border: 2px solid #c99b49;
+      border-radius: 50%;
+      overflow: hidden;
       cursor: pointer;
-      box-shadow: none;
-      transition: transform 0.16s ease, filter 0.16s ease;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+      transition: transform 0.16s ease, filter 0.16s ease, border-color 0.16s ease;
     }
     .crown-gm-btn img {
       width: 100%;
       height: 100%;
-      object-fit: contain;
+      object-fit: cover;
+      border-radius: 50%;
       display: block;
       pointer-events: none;
-      filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
+      transform: scale(1.18);
     }
     .crown-gm-btn:hover {
       transform: scale(2);
@@ -1516,19 +1517,39 @@
     .crown-gm-btn:active { transform: scale(1.85); }
     .gm-hover-menu {
       position: absolute;
-      top: calc(100% + 26px);
+      top: calc(100% + 16px);
       left: 50%;
       transform: translateX(-50%);
-      min-width: 225px;
-      background: linear-gradient(160deg, rgba(15, 32, 56, 0.99), rgba(10, 21, 38, 0.99));
-      border: 2px solid #c99b49;
+      min-width: 248px;
+      background: linear-gradient(160deg, rgba(15, 32, 56, 0.97), rgba(10, 21, 38, 0.99));
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1.5px solid #c99b49;
       border-radius: 14px;
       padding: 8px;
       box-shadow: 0 18px 42px rgba(0, 0, 0, 0.78);
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 4px;
       z-index: 1350;
+    }
+    .gm-hover-divider {
+      height: 1px;
+      background: rgba(201, 155, 73, 0.24);
+      margin: 3px 4px;
+    }
+    .gm-menu-subhead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #fde6b1;
+      padding: 2px 4px 6px;
+      border-bottom: 1px solid rgba(201, 155, 73, 0.25);
+      margin-bottom: 4px;
     }
     .gm-hover-item {
       width: 100%;
@@ -1536,15 +1557,31 @@
       justify-content: space-between;
       align-items: center;
       gap: 10px;
-      background: rgba(15, 23, 42, 0.88);
-      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.2);
       color: #f8fafc;
-      border-radius: 10px;
+      border-radius: 9px;
       padding: 8px 11px;
-      font-size: 0.82rem;
+      font-size: 0.83rem;
       font-weight: 700;
       cursor: pointer;
       text-align: left;
+      white-space: nowrap;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    .gm-hover-item > span:first-child {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .gm-menu-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      flex-shrink: 0;
+      text-align: center;
     }
     .gm-hover-item:hover {
       background: rgba(51, 65, 85, 0.9);
@@ -1828,15 +1865,22 @@
       justify-content: space-between;
       align-items: center;
       gap: 10px;
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.2);
       color: #f8fafc;
-      border-radius: 10px;
+      border-radius: 9px;
       padding: 8px 12px;
       font-size: 0.84rem;
       font-weight: 700;
       cursor: pointer;
+      white-space: nowrap;
       transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    .settings-menu-item > span:first-child {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
     }
 
     .settings-menu-item:hover {
@@ -2737,13 +2781,14 @@
       <div class="title-skull-wrap" id="settingsMenuWrap">
         <h1 id="gameTitle">How Will It Kill Y<button id="settingsSkullBtn" type="button" class="title-skull-btn" title="Game settings &amp; menu" aria-expanded="false" aria-controls="settingsMenu">💀</button>u?</h1>
         <div id="settingsMenu" class="settings-menu hidden" role="menu" aria-label="Game Settings">
-          <button id="menuRulesBtn" type="button" class="settings-menu-item" role="menuitem"><span>📜 Rules</span></button>
-          <button id="menuRoomCodeBtn" type="button" class="settings-menu-item" role="menuitem"><span>🔗 Room Code (Copy)</span><span id="menuRoomCodeVal" class="settings-menu-sub">—</span></button>
-          <button id="menuSwitchRoomBtn" type="button" class="settings-menu-item" role="menuitem"><span>🔑 Enter New Room Code</span></button>
-          <button id="menuLobbyBtn" type="button" class="settings-menu-item" role="menuitem"><span>🚪 Lobby</span></button>
-          <button id="menuPlayerBtn" type="button" class="settings-menu-item" role="menuitem"><span>👤 Playing As <strong id="menuPlayerName">—</strong></span><span class="settings-menu-sub">Change</span></button>
-          <button id="menuAddClueBtn" type="button" class="settings-menu-item" role="menuitem"><span>➕ Add Clue</span></button>
-
+          <button id="menuRoomCodeBtn" type="button" class="settings-menu-item" role="menuitem"><span><span class="gm-menu-icon">🔗</span>Room Code</span><span id="menuRoomCodeVal" class="settings-menu-sub">—</span></button>
+          <button id="menuSwitchRoomBtn" type="button" class="settings-menu-item" role="menuitem"><span><span class="gm-menu-icon">🔑</span>Join Another Room</span></button>
+          <div class="settings-menu-divider"></div>
+          <button id="menuPlayerBtn" type="button" class="settings-menu-item" role="menuitem"><span><span class="gm-menu-icon">👤</span>Playing As: <strong id="menuPlayerName">—</strong></span><span class="settings-menu-sub">Change</span></button>
+          <button id="menuAddClueBtn" type="button" class="settings-menu-item" role="menuitem"><span><span class="gm-menu-icon">➕</span>Submit a Clue</span></button>
+          <button id="menuRulesBtn" type="button" class="settings-menu-item" role="menuitem"><span><span class="gm-menu-icon">📜</span>Rules</span></button>
+          <div class="settings-menu-divider"></div>
+          <button id="menuLobbyBtn" type="button" class="settings-menu-item" role="menuitem"><span><span class="gm-menu-icon">🚪</span>Return to Lobby</span></button>
         </div>
       </div>
       <div style="display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:6px;">
@@ -2754,26 +2799,44 @@
         <button id="backToLobbyBtn" class="lobby-return-btn hidden" title="Return to Start Screen / Lobby">Lobby</button>
         <button id="rulesBtn" class="rules-btn hidden" title="View game rules" aria-label="View game rules">📜 Rules</button>
         <div id="crownGmWrap" class="crown-gm-wrap hidden">
-          <button id="crownGMBtn" class="crown-gm-btn" title="Game Master Menu" aria-label="Game Master Menu">
+          <button id="crownGMBtn" class="crown-gm-btn" aria-label="Game Master Menu">
             <img src="./gmbutton.jpg" alt="Game Master" />
           </button>
           <div id="gmHoverMenu" class="gm-hover-menu hidden" role="menu" aria-label="Game Master Options">
-            <button id="gmHoverChooseGM" type="button" class="gm-hover-item" role="menuitem"><span>👑 Choose New GM</span></button>
-            <button id="gmHoverGrantChallenges" type="button" class="gm-hover-item" role="menuitem"><span>🥊 Grant Challenges</span></button>
-            <button id="gmHoverResetChallenges" type="button" class="gm-hover-item" role="menuitem"><span>🚩 Reset Challenges</span></button>
-            <button id="gmHoverChangeLayout" type="button" class="gm-hover-item" role="menuitem"><span>🖥️ Change Layout</span></button>
-            <button id="timer30Btn" type="button" class="gm-hover-item timer-btn" role="menuitem" title="30-second timer" aria-label="30-second timer" style="width:100%;height:auto;justify-content:space-between;padding:8px 11px;border-radius:10px;background:rgba(15,23,42,0.88);border:1px solid rgba(148,163,184,0.28);">
-              <span style="display:inline-flex;align-items:center;gap:8px;"><img src="./timer-30s.png" alt="30s Timer" style="width:24px;height:24px;filter:none;" /><span>30s Timer</span></span>
-              <span id="timer30Badge" class="timer-countdown-badge" style="position:static;transform:none;display:inline-block;"></span>
-            </button>
-            <button id="timer60Btn" type="button" class="gm-hover-item timer-btn" role="menuitem" title="60-second timer" aria-label="60-second timer" style="width:100%;height:auto;justify-content:space-between;padding:8px 11px;border-radius:10px;background:rgba(15,23,42,0.88);border:1px solid rgba(148,163,184,0.28);">
-              <span style="display:inline-flex;align-items:center;gap:8px;"><img src="./timer-60s.png" alt="60s Timer" style="width:24px;height:24px;filter:none;" /><span>60s Timer</span></span>
-              <span id="timer60Badge" class="timer-countdown-badge" style="position:static;transform:none;display:inline-block;"></span>
-            </button>
-            <button id="gmHoverShuffleDecks" type="button" class="gm-hover-item" role="menuitem"><span>↻ Shuffle Decks</span></button>
-            <button id="gmHoverFlagCard" type="button" class="gm-hover-item" role="menuitem" style="border-color:rgba(251,191,36,0.7);color:#fde68a;"><span>🚩 Flag Card for Review</span></button>
-            <button id="gmHoverEndGame" type="button" class="gm-hover-item" role="menuitem" style="border-color:rgba(245,158,11,0.7);color:#fde68a;"><span>🏁 End This Game</span></button>
-            <button id="gmHoverNewGame" type="button" class="gm-hover-item" role="menuitem" style="border-color:rgba(239,68,68,0.65);color:#fecaca;"><span>☠️ New Game</span></button>
+            <div id="gmHoverMainPanel">
+              <button id="timer30Btn" type="button" class="gm-hover-item timer-btn" role="menuitem" aria-label="30-second timer" style="width:100%;height:auto;justify-content:space-between;padding:8px 11px;border-radius:9px;background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.2);">
+                <span style="display:inline-flex;align-items:center;gap:8px;"><img src="./timer-30s.png" alt="30s Timer" style="width:22px;height:22px;filter:none;" /><span>30s Timer</span></span>
+                <span id="timer30Badge" class="timer-countdown-badge" style="position:static;transform:none;"></span>
+              </button>
+              <button id="timer60Btn" type="button" class="gm-hover-item timer-btn" role="menuitem" aria-label="60-second timer" style="width:100%;height:auto;justify-content:space-between;padding:8px 11px;border-radius:9px;background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.2);">
+                <span style="display:inline-flex;align-items:center;gap:8px;"><img src="./timer-60s.png" alt="60s Timer" style="width:22px;height:22px;filter:none;" /><span>60s Timer</span></span>
+                <span id="timer60Badge" class="timer-countdown-badge" style="position:static;transform:none;"></span>
+              </button>
+              <button id="gmHoverShuffleDecks" type="button" class="gm-hover-item" role="menuitem"><span><span class="gm-menu-icon">↻</span>Shuffle Decks</span></button>
+              <div class="gm-hover-divider"></div>
+              <button id="gmHoverChooseGM" type="button" class="gm-hover-item" role="menuitem"><span><span class="gm-menu-icon">👑</span>Choose New GM</span><span style="font-size:0.75rem;color:#94a3b8;">›</span></button>
+              <button id="gmHoverChallengesSub" type="button" class="gm-hover-item" role="menuitem"><span><span class="gm-menu-icon">🥊</span>Challenges</span><span style="font-size:0.75rem;color:#94a3b8;">›</span></button>
+              <button id="gmHoverChangeLayout" type="button" class="gm-hover-item" role="menuitem"><span><span class="gm-menu-icon">🖥️</span>Change Layout</span></button>
+              <div class="gm-hover-divider"></div>
+              <button id="gmHoverFlagCard" type="button" class="gm-hover-item" role="menuitem" style="border-color:rgba(251,191,36,0.65);color:#fde68a;"><span><span class="gm-menu-icon">🚩</span>Flag Card for Review</span></button>
+              <button id="gmHoverEndGame" type="button" class="gm-hover-item" role="menuitem" style="border-color:rgba(245,158,11,0.55);color:#fde68a;"><span><span class="gm-menu-icon">🏁</span>End This Game</span></button>
+              <button id="gmHoverNewGame" type="button" class="gm-hover-item" role="menuitem" style="border-color:rgba(239,68,68,0.65);color:#fecaca;"><span><span class="gm-menu-icon">☠️</span>New Game</span></button>
+            </div>
+            <div id="gmHoverChallengesPanel" class="hidden">
+              <div class="gm-menu-subhead">
+                <button id="gmHoverChallengesBack" type="button" class="link-btn" style="text-decoration:none;color:#fde6b1;">← Back</button>
+                <span>Challenges</span>
+              </div>
+              <button id="gmHoverGrantChallenges" type="button" class="gm-hover-item" role="menuitem"><span><span class="gm-menu-icon">🥊</span>Grant Challenge</span></button>
+              <button id="gmHoverResetChallenges" type="button" class="gm-hover-item" role="menuitem"><span><span class="gm-menu-icon">🚩</span>Reset Challenges</span></button>
+            </div>
+            <div id="gmHoverGMPanel" class="hidden">
+              <div class="gm-menu-subhead">
+                <button id="gmHoverGMBack" type="button" class="link-btn" style="text-decoration:none;color:#fde6b1;">← Back</button>
+                <span>Choose New GM</span>
+              </div>
+              <div id="gmHoverGMList" style="display:flex;flex-direction:column;gap:4px;"></div>
+            </div>
           </div>
         </div>
         <button id="becomeGMBtn" class="become-gm-btn hidden">👑 Become GM</button>
@@ -3508,8 +3571,8 @@
 
       timer30Btn.classList.remove("active", "paused");
       timer60Btn.classList.remove("active", "paused");
-      timer30Badge.textContent = "30s";
-      timer60Badge.textContent = "60s";
+      timer30Badge.textContent = "";
+      timer60Badge.textContent = "";
 
       if (isGameMaster) {
         timer30Btn.classList.remove("hidden");
@@ -4198,22 +4261,84 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       });
     }
 
+    const gmHoverMainPanel = document.getElementById("gmHoverMainPanel");
+    const gmHoverChallengesPanel = document.getElementById("gmHoverChallengesPanel");
+    const gmHoverGMPanel = document.getElementById("gmHoverGMPanel");
+    const gmHoverChallengesSubBtn = document.getElementById("gmHoverChallengesSub");
+    const gmHoverChallengesBackBtn = document.getElementById("gmHoverChallengesBack");
+    const gmHoverGMBackBtn = document.getElementById("gmHoverGMBack");
+    const gmHoverGMList = document.getElementById("gmHoverGMList");
+
+    function resetGMHoverPanels() {
+      if (gmHoverMainPanel) gmHoverMainPanel.classList.remove("hidden");
+      if (gmHoverChallengesPanel) gmHoverChallengesPanel.classList.add("hidden");
+      if (gmHoverGMPanel) gmHoverGMPanel.classList.add("hidden");
+    }
+
     if (gmHoverChooseGMBtn) {
-      gmHoverChooseGMBtn.addEventListener("click", () => {
-        setGMHoverMenuOpen(false);
-        openGMPicker();
-        openGMChooseGMSubmenu();
+      gmHoverChooseGMBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (!isGameMaster || !gmHoverGMPanel || !gmHoverGMList) return;
+        const scores = (currentState && currentState.scores) || {};
+        const myKey = playerName ? sanitizeKey(playerName) : "";
+        const entries = Object.entries(scores)
+          .filter(([key, val]) => val && typeof val.name === "string" && key !== myKey)
+          .sort((a, b) => a[1].name.localeCompare(b[1].name, undefined, { sensitivity: "base" }));
+        gmHoverGMList.innerHTML = "";
+        if (entries.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "gm-picker-empty";
+          empty.textContent = "No other players yet.";
+          gmHoverGMList.appendChild(empty);
+        } else {
+          entries.forEach(([key, data]) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "gm-hover-item";
+            btn.innerHTML = `<span><span class="gm-menu-icon">👑</span>${data.name}</span><span style="font-size:0.74rem;color:#fde68a;">Make GM</span>`;
+            btn.addEventListener("click", () => {
+              setGMHoverMenuOpen(false);
+              resetGMHoverPanels();
+              const prevGM = currentState && currentState.currentGM ? currentState.currentGM : null;
+              assignGMWithBonus(key, prevGM);
+            });
+            gmHoverGMList.appendChild(btn);
+          });
+        }
+        if (gmHoverMainPanel) gmHoverMainPanel.classList.add("hidden");
+        gmHoverGMPanel.classList.remove("hidden");
+      });
+    }
+    if (gmHoverChallengesSubBtn) {
+      gmHoverChallengesSubBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (gmHoverMainPanel) gmHoverMainPanel.classList.add("hidden");
+        if (gmHoverChallengesPanel) gmHoverChallengesPanel.classList.remove("hidden");
+      });
+    }
+    if (gmHoverChallengesBackBtn) {
+      gmHoverChallengesBackBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        resetGMHoverPanels();
+      });
+    }
+    if (gmHoverGMBackBtn) {
+      gmHoverGMBackBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        resetGMHoverPanels();
       });
     }
     if (gmHoverGrantChallengesBtn) {
       gmHoverGrantChallengesBtn.addEventListener("click", () => {
         setGMHoverMenuOpen(false);
+        resetGMHoverPanels();
         openGrantChallengePicker();
       });
     }
     if (gmHoverResetChallengesBtn) {
       gmHoverResetChallengesBtn.addEventListener("click", () => {
         setGMHoverMenuOpen(false);
+        resetGMHoverPanels();
         resetChallengesBtn && resetChallengesBtn.click();
       });
     }
