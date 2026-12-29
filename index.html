@@ -4201,12 +4201,13 @@
 
       const activeCard = (currentState && currentState.cardIndex >= 0 && allCards[currentState.cardIndex]) || null;
       const isHaikuDeck = !!(activeCard && (activeCard.deck || "").toLowerCase().includes("haiku"));
+      const isPRCard = isPhotoRevealCard(activeCard);
 
       const payload = {
         name: authorName,
         text,
         isGM: isGameMaster,
-        revealed: (!isDrawLiveActive && !isHaikuDeck),
+        revealed: (!isDrawLiveActive && !isHaikuDeck && !isPRCard),
         ts: Date.now()
       };
 
@@ -4224,6 +4225,8 @@
           freeResponseInput.classList.add("locked-guess");
           freeResponseStatusEl.textContent = "Guess locked! Waiting for round to finish...";
           checkDrawLiveEarlyEnd();
+        } else if (isPRCard) {
+          freeResponseStatusEl.textContent = "Response logged! You can send again to update (order uses your latest send).";
         } else {
           freeResponseStatusEl.textContent = "Response sent!";
         }
@@ -4445,6 +4448,37 @@
       }
     }
 
+    function isPhotoRevealCard(card) {
+      return !!(card && getCardMode(card) === "photo_reveal" && card.imageUrl);
+    }
+
+    function isPhotoRevealFull(state, card) {
+      if (!isPhotoRevealCard(card)) return false;
+      if (state && state.revealed) return true;
+      const pr = state && state.photoReveal ? state.photoReveal : null;
+      if (!pr || !pr.startedAt) return false;
+      const effectiveNow = pr.pausedAt ? pr.pausedAt : Date.now();
+      const elapsed = Math.max(0, effectiveNow - pr.startedAt - (pr.pausedTotalMs || 0));
+      const duration = pr.durationMs || PHOTO_REVEAL_DEFAULT_MS;
+      return elapsed >= duration;
+    }
+
+    function areAllScoreboardPlayersLogged(state) {
+      const scores = (state && state.scores) || {};
+      const expectedKeys = Object.keys(scores).filter(k => scores[k] && typeof scores[k].name === "string");
+      if (expectedKeys.length === 0) return false;
+      const responses = (state && state.responses) || {};
+      return expectedKeys.every(k => responses[k] && typeof responses[k].text === "string" && responses[k].text.trim().length > 0);
+    }
+
+    function arePhotoRevealResponsesHidden(state, card) {
+      if (!isPhotoRevealCard(card)) return false;
+      if (state && state.revealed) return false;
+      if (isPhotoRevealFull(state, card)) return false;
+      if (areAllScoreboardPlayersLogged(state)) return false;
+      return true;
+    }
+
     function syncPhotoRevealGrid(state, card) {
       if (!photoRevealGridEl) return;
       stopPhotoRevealLoop();
@@ -4495,7 +4529,12 @@
         for (let i = 0; i < children.length; i++) {
           children[i].classList.toggle("is-open", openSet.has(i));
         }
-        if (tilesToOpen >= 64) stopPhotoRevealLoop();
+        if (tilesToOpen >= 64) {
+          stopPhotoRevealLoop();
+          if (currentState && currentState.responses) {
+            renderResponses(currentState.responses);
+          }
+        }
       };
 
       updateTiles();
@@ -4918,6 +4957,22 @@
     }
 
     function renderResponses(responses) {
+      const activeCard = (currentState && currentState.cardIndex >= 0 && allCards[currentState.cardIndex]) || null;
+      const isPR = isPhotoRevealCard(activeCard);
+      const hidePR = isPR && arePhotoRevealResponsesHidden(currentState, activeCard);
+
+      if (hidePR) {
+        const scores = (currentState && currentState.scores) || {};
+        const expectedCount = Object.keys(scores).filter(k => scores[k] && typeof scores[k].name === "string").length;
+        const loggedCount = Object.values(responses || {}).filter(v => v && typeof v.text === "string" && v.text.trim().length > 0).length;
+        gmResponsesListEl.innerHTML = "";
+        const waitEl = document.createElement("div");
+        waitEl.className = "fr-empty";
+        waitEl.textContent = `🔒 Blind Photo Reveal — ${loggedCount} / ${expectedCount} logged. Responses reveal when everyone submits or the full photo opens. You can update your guess anytime (order uses your last submission).`;
+        gmResponsesListEl.appendChild(waitEl);
+        return;
+      }
+
       const entries = Object.entries(responses || {})
         .filter(([, val]) => {
           if (!val || (typeof val.text !== "string" && typeof val.imageData !== "string")) return false;
@@ -4926,11 +4981,15 @@
           if (ldActive) {
             return false;
           }
+          if (isPR) return true;
           if (isGameMaster) return true;
           // Non-GM players must wait for explicit GM reveal on both text and artwork submissions
           return !!val.revealed;
         })
         .sort((a, b) => {
+          if (isPR) {
+            return (a[1].ts || 0) - (b[1].ts || 0);
+          }
           const ldSort = currentState && currentState.liveDraw ? currentState.liveDraw : null;
           if (ldSort && (a[1].guessOrder || b[1].guessOrder)) {
             return (a[1].guessOrder || 999) - (b[1].guessOrder || 999);
@@ -4962,10 +5021,11 @@
         meta.className = "fr-item-meta";
 
         const authorWrap = document.createElement("span");
-        if (data.guessOrder) {
+        const orderIdx = isPR ? (entries.indexOf(entries.find(e => e[0] === key)) + 1) : 0;
+        if (data.guessOrder || orderIdx > 0) {
           const ordBadge = document.createElement("span");
           ordBadge.className = "fr-order-badge";
-          ordBadge.textContent = `#${data.guessOrder}`;
+          ordBadge.textContent = `#${data.guessOrder || orderIdx}`;
           authorWrap.appendChild(ordBadge);
         }
         const authorLabel = document.createTextNode(
@@ -5221,6 +5281,9 @@
         } else {
           freeResponseInput.placeholder = "Type your free response...";
         }
+      } else if (mode === "photo_reveal") {
+        frBox.classList.add("mode-free");
+        freeResponseInput.placeholder = "Type your guess (resubmit anytime to update)...";
       } else if (mode === "draw" || mode === "draw_live") {
         frBox.classList.add("mode-draw");
         if (drawBtnEl) {
@@ -5537,6 +5600,13 @@
         }
 
         // Buzz Button state (Players + Game Master)
+        const isPhotoRevealActive = isPhotoRevealCard(card);
+        if (isPhotoRevealActive) {
+          buzzBtn.classList.add("hidden");
+          buzzBtn.disabled = true;
+        } else {
+          buzzBtn.classList.remove("hidden");
+        }
         const myBuzzName = playerName;
         const lockedOutMap = (state && state.lockedOutPlayers) || {};
         const peekLockedMap = (state && state.peekLockedOutGM) || {};
