@@ -37,6 +37,45 @@
     .container {
       width: 100%;
       max-width: 540px;
+      display: flex;<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>💀 How Will It Kill You?</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%F0%9F%92%80%3C/text%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #ef4444;
+      --accent-hover: #dc2626;
+      --secondary: #3b82f6;
+      --success: #10b981;
+      --warn: #f59e0b;
+      --badge: #334155;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: linear-gradient(rgba(15, 23, 42, 0.62), rgba(15, 23, 42, 0.78)), url("./graveyard-bg.jpg") no-repeat center center fixed;
+      background-size: cover;
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px 16px 36px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 540px;
       display: flex;
       flex-direction: column;
       gap: 14px;
@@ -3803,6 +3842,8 @@
         resetDeckBtn.classList.add("hidden");
         newGameBtn.classList.add("hidden");
         dismissChallengeBtn.classList.add("hidden");
+        const frBoxEl = document.getElementById("freeResponseBox");
+        if (frBoxEl) frBoxEl.classList.add("hidden");
         gmResponsesListEl.classList.remove("hidden");
         revealAllResponsesBtn.classList.add("hidden");
         const openDrawBtnEl = document.getElementById("openDrawBtn"); if (openDrawBtnEl) openDrawBtnEl.classList.add("hidden");
@@ -5407,7 +5448,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       }
 
       if (!isGameMaster) {
-        frBox.classList.toggle("hidden", !usesFR);
+        frBox.classList.add("hidden");
       } else {
         frBox.classList.remove("hidden");
       }
