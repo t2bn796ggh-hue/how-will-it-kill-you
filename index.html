@@ -4302,6 +4302,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         imageUrl: card.imageUrl || "",
         reference: card.reference || "",
         mode: card.mode || "",
+        cardId: card.cardId || "",
         note: note.trim()
       };
 
@@ -7827,7 +7828,8 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
               .map(v => (v || "").trim())
               .filter(Boolean),
             reference: (r[9] || "").trim(),
-            mode: (r[10] || "").trim()
+            mode: (r[10] || "").trim(),
+            cardId: (r[11] || "").trim()
           }));
 
         decks = [...new Set(allCards.map(c => c.deck).filter(Boolean))];
