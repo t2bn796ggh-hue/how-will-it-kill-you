@@ -3773,7 +3773,7 @@
         dismissChallengeBtn.classList.remove("hidden");
         gmResponsesListEl.classList.remove("hidden");
         revealAllResponsesBtn.classList.remove("hidden");
-        if (openDrawBtn) openDrawBtn.classList.remove("hidden");
+        const openDrawBtnEl = document.getElementById("openDrawBtn"); if (openDrawBtnEl) openDrawBtnEl.classList.remove("hidden");
         if (drawLiveBtn) drawLiveBtn.classList.remove("hidden");
         voteResponsesBtn.classList.remove("hidden");
         clearResponsesBtn.classList.remove("hidden");
@@ -3805,7 +3805,7 @@
         dismissChallengeBtn.classList.add("hidden");
         gmResponsesListEl.classList.remove("hidden");
         revealAllResponsesBtn.classList.add("hidden");
-        if (openDrawBtn) openDrawBtn.classList.add("hidden");
+        const openDrawBtnEl = document.getElementById("openDrawBtn"); if (openDrawBtnEl) openDrawBtnEl.classList.add("hidden");
         if (drawLiveBtn) drawLiveBtn.classList.add("hidden");
         voteResponsesBtn.classList.add("hidden");
         clearResponsesBtn.classList.add("hidden");
@@ -6149,6 +6149,10 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       lastSeenPeekId = null;
       setActiveGameCode("");
       document.body.classList.remove("desktop-mode");
+      document.body.classList.remove("desktop-mode");
+      document.body.classList.remove("draw-modal-open");
+      const dBackdrop = document.getElementById("drawBackdrop");
+      if (dBackdrop) dBackdrop.classList.add("hidden");
       gameContainerEl.classList.add("hidden");
       startScreenEl.classList.remove("hidden");
       if (playerName) {
