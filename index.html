@@ -4634,16 +4634,20 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         : set(gameSubRef(`responses/${key}`), payload);
 
       writePromise.then(() => {
+        freeResponseInput.value = "";
         if (isDrawLiveActive) {
           freeResponseInput.disabled = true;
           submitResponseBtn.disabled = true;
           freeResponseInput.classList.add("locked-guess");
-          freeResponseStatusEl.textContent = "Guess locked! Waiting for round to finish...";
+          freeResponseStatusEl.textContent = "Response submitted — guess locked! Waiting for round to finish...";
+          showStatus("Response submitted!");
           checkDrawLiveEarlyEnd();
         } else if (isPRCard) {
-          freeResponseStatusEl.textContent = "Response logged! You can send again to update (order uses your latest send).";
+          freeResponseStatusEl.textContent = "Response submitted! You can send again to update (order uses your latest send).";
+          showStatus("Response submitted!");
         } else {
-          freeResponseStatusEl.textContent = "Response sent!";
+          freeResponseStatusEl.textContent = "Response submitted";
+          showStatus("Response submitted");
         }
       }).catch(err => {
         freeResponseStatusEl.textContent = "Error sending response: " + err.message;
@@ -4715,7 +4719,10 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
 
     submitResponseBtn.addEventListener("click", submitFreeResponse);
     freeResponseInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") submitFreeResponse();
+      if (e.key === "Enter" && !e.isComposing) {
+        e.preventDefault();
+        submitFreeResponse();
+      }
     });
 
     joinBtn.addEventListener("click", joinGame);
