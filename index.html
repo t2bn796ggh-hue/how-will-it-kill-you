@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -3103,7 +3104,7 @@
         <div class="fr-actions-row">
           <button id="openDrawBtn" type="button" class="draw-trigger-btn hidden" title="Open 60s drawing round for all players">🎨 Draw</button>
           <button id="drawLiveBtn" type="button" class="draw-trigger-btn hidden" title="Pick a player to Draw Live (60s)" aria-label="Draw Live">🎨 Draw Live</button>
-          <button id="togglePlayerFrBtn" type="button" class="draw-trigger-btn hidden" title="Show or hide a bonus Free Response box for players">✍️ Free Response: OFF</button>
+          <button id="togglePlayerFrBtn" type="button" class="draw-trigger-btn hidden" title="Show or hide a bonus Free Response box for players">✍️ Bonu$ re$pon$e: OFF</button>
         </div>
       </div>
       <div id="freeResponseStatus" class="fr-status"></div>
@@ -3114,7 +3115,7 @@
 
     <section id="bonusFreeResponseBox" class="bonus-fr-box hidden" aria-label="Bonus Free Response">
       <div class="fr-header">
-        <span>✍️ Free Response</span>
+        <span>✍️ BonuS re$ponSe</span>
       </div>
       <div class="fr-input-row">
         <input id="bonusFrInput" class="fr-input" type="text" maxlength="200" placeholder="Type your response..." />
@@ -5933,7 +5934,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       const forcedFR = !!(state && state.freeResponseForced);
       const toggleFrBtnSync = document.getElementById("togglePlayerFrBtn");
       if (toggleFrBtnSync) {
-        toggleFrBtnSync.textContent = forcedFR ? "✍️ Free Response: ON" : "✍️ Free Response: OFF";
+        toggleFrBtnSync.textContent = forcedFR ? "✍️ Bonu$ re$pon$e: ON" : "✍️ Bonu$ re$pon$e: OFF";
         toggleFrBtnSync.classList.toggle("is-active-toggle", forcedFR);
       }
       const bonusFrBox = document.getElementById("bonusFreeResponseBox");
