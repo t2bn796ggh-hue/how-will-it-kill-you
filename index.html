@@ -7368,7 +7368,13 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
           },
           updatedAt: now
         }).then(() => {
-          showStatus("🎨 60s Draw dialog opened for all players!");
+          drawStrokes = [];
+          redrawCanvas();
+          if (drawStatus) drawStatus.textContent = "60s group drawing round! Submit your artwork before time runs out.";
+          if (submitArtworkBtn) submitArtworkBtn.disabled = false;
+          drawBackdrop.classList.remove("hidden");
+          lockPageScrollForDraw();
+          showStatus("🎨 60s Draw dialog opened for you and all players!");
         }).catch((err) => {
           showStatus("Error opening draw round: " + err.message);
         });
