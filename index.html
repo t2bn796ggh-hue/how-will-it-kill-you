@@ -2205,6 +2205,89 @@
       min-height: 28px;
     }
 
+    .lobby-icon-picker-wrap {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(201, 155, 73, 0.3);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      text-align: left;
+    }
+    .lobby-icon-picker-label {
+      font-size: 0.75rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #e5c16c;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .lobby-icon-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+    .lobby-icon-btn {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1.5px solid rgba(148, 163, 184, 0.3);
+      border-radius: 12px;
+      padding: 6px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      color: #e2e8f0;
+      transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+    .lobby-icon-btn:hover {
+      border-color: #c99b49;
+      background: rgba(51, 65, 85, 0.9);
+      transform: translateY(-1px);
+    }
+    .lobby-icon-btn.selected {
+      border-color: #facc15;
+      background: rgba(234, 179, 8, 0.22);
+      box-shadow: 0 0 10px rgba(250, 204, 21, 0.45);
+    }
+    .lobby-icon-btn.taken,
+    .lobby-icon-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+      border-color: rgba(148, 163, 184, 0.2);
+      background: rgba(15, 23, 42, 0.6);
+      box-shadow: none;
+      transform: none;
+    }
+    .lobby-icon-btn img {
+      width: 36px;
+      height: 36px;
+      object-fit: contain;
+      border-radius: 50%;
+      display: block;
+    }
+    .lobby-icon-btn span {
+      font-size: 0.65rem;
+      font-weight: 700;
+      line-height: 1.1;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+    .player-piece-avatar {
+      width: 22px;
+      height: 22px;
+      object-fit: contain;
+      border-radius: 50%;
+      vertical-align: middle;
+      display: inline-block;
+      flex-shrink: 0;
+    }
     .lobby-player-chip {
       display: inline-flex;
       align-items: center;
@@ -2782,6 +2865,14 @@
     <div class="join-row">
       <input id="lobbyNameInput" class="join-input" type="text" maxlength="20" placeholder="Enter your name or team name..." />
       <button id="lobbyJoinBtn" class="join-btn">Join Lobby</button>
+    </div>
+
+    <div id="lobbyIconPickerWrap" class="lobby-icon-picker-wrap">
+      <div class="lobby-icon-picker-label">
+        <span>Choose Your Game Piece</span>
+        <span id="lobbySelectedIconLabel" style="color:#fde68a;">Ghost</span>
+      </div>
+      <div id="lobbyIconGrid" class="lobby-icon-grid"></div>
     </div>
 
     <div class="lobby-roster-box">
@@ -3810,7 +3901,32 @@
     }
 
     // Player Identity (stored locally on device)
+    const PLAYER_ICONS = [
+      { id: "ghost", label: "Ghost", file: "./ghost_icon.png" },
+      { id: "skull", label: "Skull", file: "./skull_icon.png" },
+      { id: "tombstone", label: "Tombstone", file: "./tombstone_icon.png" },
+      { id: "angel", label: "Angel", file: "./angel_icon.png" },
+      { id: "devil", label: "Devil", file: "./devil_icon.png" },
+      { id: "celtic_cross", label: "Celtic Cross", file: "./celtic_cross_icon.png" },
+      { id: "grim_reaper", label: "Grim Reaper", file: "./grim_reaper_icon.png" },
+      { id: "hourglass", label: "Hourglass", file: "./hourglass_icon.png" },
+      { id: "poison_bottle", label: "Poison Bottle", file: "./poison_bottle_icon.png" },
+      { id: "crow", label: "Crow", file: "./crow_icon.png" }
+    ];
     let playerName = localStorage.getItem("hwiky_player_name") || "";
+    let playerIcon = localStorage.getItem("hwiky_player_icon") || "ghost";
+    function getPlayerIconObj(iconId) {
+      return PLAYER_ICONS.find(i => i.id === iconId) || PLAYER_ICONS[0];
+    }
+    function createPlayerIconImg(iconId, className = "player-piece-avatar") {
+      const info = getPlayerIconObj(iconId);
+      const img = document.createElement("img");
+      img.className = className;
+      img.src = info.file;
+      img.alt = info.label;
+      img.onerror = () => { img.style.display = "none"; };
+      return img;
+    }
     let sessionId = sessionStorage.getItem("hwiky_session_id");
     if (!sessionId) {
       sessionId = "s_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
@@ -5454,7 +5570,11 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
             item.title = `Switch to playing as ${data.name}`;
 
             const labelSpan = document.createElement("span");
-            labelSpan.textContent = `${isRowGM ? "👑 " : ""}${data.name} - `;
+            labelSpan.style.display = "inline-flex";
+            labelSpan.style.alignItems = "center";
+            labelSpan.style.gap = "4px";
+            labelSpan.appendChild(createPlayerIconImg(data.icon || "ghost"));
+            labelSpan.appendChild(document.createTextNode(`${isRowGM ? "👑 " : ""}${data.name} - `));
             const scoreSpan = document.createElement("span");
             scoreSpan.className = "score-compact-score";
             scoreSpan.textContent = String(data.score || 0);
@@ -5485,7 +5605,11 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
 
         const nameEl = document.createElement("span");
         nameEl.className = "score-name";
-        nameEl.textContent = isRowGM ? `👑 ${data.name}` : data.name;
+        nameEl.style.display = "inline-flex";
+        nameEl.style.alignItems = "center";
+        nameEl.style.gap = "6px";
+        nameEl.appendChild(createPlayerIconImg(data.icon || "ghost"));
+        nameEl.appendChild(document.createTextNode(isRowGM ? `👑 ${data.name}` : data.name));
         nameEl.title = `Switch to playing as ${data.name}`;
         nameEl.addEventListener("click", () => handleSwitchClick(key, data));
 
@@ -6370,24 +6494,36 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       entries.forEach(([key, data]) => {
         const chip = document.createElement("span");
         chip.className = "lobby-player-chip" + (key === myKey ? " is-me" : "");
-        chip.textContent = data.name;
+        chip.appendChild(createPlayerIconImg(data.icon || "ghost"));
+        const txt = document.createElement("span");
+        txt.textContent = data.name;
+        chip.appendChild(txt);
         lobbyRosterList.appendChild(chip);
       });
+      renderLobbyIconPicker();
     }
 
     function joinLobby() {
       const cleaned = lobbyNameInput.value.trim();
       if (!cleaned) return;
+      const taken = getTakenLobbyIcons();
+      if (taken.has(playerIcon)) {
+        setLobbyError("That game piece icon is already taken. Please pick another one.");
+        renderLobbyIconPicker();
+        return;
+      }
       playerName = cleaned;
       localStorage.setItem("hwiky_player_name", playerName);
       const key = sanitizeKey(playerName);
       setLobbyError("");
       set(ref(db, `lobby/players/${key}`), {
         name: playerName,
+        icon: playerIcon,
         sessionId,
         joinedAt: Date.now()
       }).then(() => {
-        showStatus(`Joined lobby as ${playerName}`);
+        renderLobbyIconPicker();
+        showStatus(`Joined lobby as ${playerName} (${getPlayerIconObj(playerIcon).label} locked)`);
       }).catch(err => {
         const msg = `Lobby write failed (${err.code || "error"}): ${err.message}. Check that Firebase Realtime Database rules allow read/write on /lobby and /games.`;
         setLobbyError(msg);
@@ -6406,7 +6542,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       const scores = {};
       const activeSessions = {};
       entries.forEach(([k, v]) => {
-        scores[k] = { name: v.name, score: k === randomGMKey ? 1 : 0 };
+        scores[k] = { name: v.name, icon: v.icon || "ghost", score: k === randomGMKey ? 1 : 0 };
         if (v.sessionId) activeSessions[k] = v.sessionId;
       });
 
@@ -7792,6 +7928,76 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
     if (menuPlayerBtn) menuPlayerBtn.addEventListener("click", () => { setSettingsMenuOpen(false); changeNameBtn && changeNameBtn.click(); });
     if (menuAddClueBtn) menuAddClueBtn.addEventListener("click", () => { setSettingsMenuOpen(false); addClueBtn && addClueBtn.click(); });
 
+    const lobbyIconGrid = document.getElementById("lobbyIconGrid");
+    const lobbySelectedIconLabel = document.getElementById("lobbySelectedIconLabel");
+    function getTakenLobbyIcons() {
+      const myKey = playerName ? sanitizeKey(playerName) : "";
+      const taken = new Set();
+      Object.entries(latestLobbyPlayers || {}).forEach(([k, v]) => {
+        if (k !== myKey && v && typeof v.icon === "string" && v.icon) {
+          taken.add(v.icon);
+        }
+      });
+      if (currentState && currentState.scores) {
+        Object.entries(currentState.scores).forEach(([k, v]) => {
+          if (k !== myKey && v && typeof v.icon === "string" && v.icon) {
+            taken.add(v.icon);
+          }
+        });
+      }
+      return taken;
+    }
+    function isIconLockedForPlayer() {
+      const myKey = playerName ? sanitizeKey(playerName) : "";
+      return !!(myKey && latestLobbyPlayers && latestLobbyPlayers[myKey]);
+    }
+    function renderLobbyIconPicker() {
+      if (!lobbyIconGrid) return;
+      const takenIcons = getTakenLobbyIcons();
+      const locked = isIconLockedForPlayer();
+      if (takenIcons.has(playerIcon) && !locked) {
+        const free = PLAYER_ICONS.find(i => !takenIcons.has(i.id));
+        if (free) {
+          playerIcon = free.id;
+          localStorage.setItem("hwiky_player_icon", playerIcon);
+        }
+      }
+      lobbyIconGrid.innerHTML = "";
+      PLAYER_ICONS.forEach(item => {
+        const isTaken = takenIcons.has(item.id);
+        const isSelected = item.id === playerIcon;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "lobby-icon-btn"
+          + (isSelected ? " selected" : "")
+          + (isTaken ? " taken" : "");
+        btn.disabled = isTaken || (locked && !isSelected);
+        btn.title = isTaken
+          ? `${item.label} (Already taken)`
+          : (locked ? "Icon locked after joining" : item.label);
+        const img = document.createElement("img");
+        img.src = item.file;
+        img.alt = item.label;
+        img.onerror = () => { img.style.opacity = "0.35"; };
+        const span = document.createElement("span");
+        span.textContent = isTaken ? `${item.label} (Taken)` : item.label;
+        btn.appendChild(img);
+        btn.appendChild(span);
+        btn.addEventListener("click", () => {
+          if (isTaken || locked) return;
+          playerIcon = item.id;
+          localStorage.setItem("hwiky_player_icon", playerIcon);
+          if (lobbySelectedIconLabel) lobbySelectedIconLabel.textContent = item.label;
+          renderLobbyIconPicker();
+        });
+        lobbyIconGrid.appendChild(btn);
+      });
+      if (lobbySelectedIconLabel) {
+        const curLabel = getPlayerIconObj(playerIcon).label;
+        lobbySelectedIconLabel.textContent = locked ? `${curLabel} (Locked)` : curLabel;
+      }
+    }
+    renderLobbyIconPicker();
     init();
   </script>
 </body>
