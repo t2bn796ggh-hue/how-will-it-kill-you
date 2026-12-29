@@ -4725,6 +4725,12 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         showStatus("You already missed on this card and cannot buzz in to steal.");
         return;
       }
+      const curCardIdx = currentState && typeof currentState.cardIndex === "number" ? currentState.cardIndex : -1;
+      const usedUnbuzzedMap = (currentState && currentState.mcUsedUnbuzzed && curCardIdx >= 0 && currentState.mcUsedUnbuzzed[curCardIdx]) || {};
+      if (!isGameMaster && usedUnbuzzedMap[buzzKey]) {
+        showStatus("You already made an unbuzzed pick on this card and cannot buzz in.");
+        return;
+      }
       runTransaction(buzzerRef, (current) => {
         if (current && current.name) {
           return; // Already locked by someone else
@@ -5320,31 +5326,50 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
 
       choicesBoxEl.classList.remove("hidden");
       const myName = playerName;
-      const isMyTurn = myName && buzzer && buzzer.name === myName;
+      const myKey = myName ? sanitizeKey(myName) : "";
+      const hasBuzzer = !!(buzzer && buzzer.name);
+      const isBuzzedPlayer = !!(myName && hasBuzzer && buzzer.name === myName);
+      const lockedOut = (state && state.lockedOutPlayers) || {};
+      const myLockedOut = !!(myKey && lockedOut[myKey]);
+      const cardIdx = state ? state.cardIndex : -1;
+      const mcAttemptsForCard = (state && state.mcAttempts && cardIdx >= 0 && state.mcAttempts[cardIdx]) || {};
+      const myAttempts = (myKey && Array.isArray(mcAttemptsForCard[myKey])) ? mcAttemptsForCard[myKey] : [];
+      const mcUsedUnbuzzedForCard = (state && state.mcUsedUnbuzzed && cardIdx >= 0 && state.mcUsedUnbuzzed[cardIdx]) || {};
+      const hasUsedUnbuzzed = !!(myKey && mcUsedUnbuzzedForCard[myKey]);
+      const canClickUnbuzzed = !!(myName && !isGameMaster && !hasBuzzer && !myLockedOut && !hasUsedUnbuzzed && !(state && state.revealed));
+      const canClickChoice = (isBuzzedPlayer || canClickUnbuzzed) && !selected && !(state && state.revealed);
 
       if (selected) {
         choicesHintEl.textContent = `${buzzer && buzzer.name ? buzzer.name : "Player"} picked ${selected}`;
-      } else if (isMyTurn) {
-        choicesHintEl.textContent = "Your turn — Tap your answer:";
-      } else if (buzzer && buzzer.name) {
-        choicesHintEl.textContent = `Waiting for ${buzzer.name} to choose...`;
+      } else if (isBuzzedPlayer) {
+        choicesHintEl.textContent = "Buzzed in — Pick an answer (+2 right, −1 wrong):";
+      } else if (hasBuzzer) {
+        choicesHintEl.textContent = `🔒 ${buzzer.name} buzzed in — other answers locked`;
+      } else if (isGameMaster) {
+        choicesHintEl.textContent = "Auto-graded MC (GM does not score MC)";
+      } else if (myLockedOut) {
+        choicesHintEl.textContent = "Locked out from answering this card.";
+      } else if (hasUsedUnbuzzed) {
+        choicesHintEl.textContent = "Unbuzzed pick used — buzz-in also locked for this card.";
       } else if (eliminated.length > 0) {
-        choicesHintEl.textContent = "Buzz in to steal a remaining choice!";
+        choicesHintEl.textContent = "Buzz in (+2/−1) or tap once (+1 / 0) to steal!";
+      } else if (myName) {
+        choicesHintEl.textContent = "Buzz in (+2/−1) or tap once directly (+1 / 0)";
       } else {
-        choicesHintEl.textContent = "";
+        choicesHintEl.textContent = "Enter your name to buzz in or answer.";
       }
 
       choicesListEl.innerHTML = "";
       options.forEach((optText, idx) => {
         const letter = String.fromCharCode(65 + idx); // A, B, C, D
-        const isEliminated = eliminated.includes(letter);
+        const isEliminated = eliminated.includes(letter) || myAttempts.includes(letter);
         const isSelected = selected === letter;
 
         const btn = document.createElement("button");
         btn.className = "choice-btn"
           + (isSelected ? " selected" : "")
           + (isEliminated ? " eliminated" : "");
-        btn.disabled = !isMyTurn || isEliminated || !!selected || !!(state && state.revealed);
+        btn.disabled = !canClickChoice || isEliminated;
 
         const keySpan = document.createElement("span");
         keySpan.className = "choice-key";
@@ -5356,11 +5381,14 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         btn.appendChild(keySpan);
         btn.appendChild(textSpan);
 
-        if (isMyTurn && !isEliminated && !selected) {
+        if (canClickChoice && !isEliminated) {
           btn.addEventListener("click", () => {
-            const cardIdx = state ? state.cardIndex : -1;
-            const autoGradedToken = `${cardIdx}_${buzzer.ts || 0}_${letter}`;
-            if (state && state.lastAutoChoiceGrade === autoGradedToken) return;
+            const wasBuzzed = !!(buzzer && buzzer.name && buzzer.name === myName);
+            const activeBuzzerNow = (currentState && currentState.buzzer && currentState.buzzer.name) || null;
+            if (activeBuzzerNow && activeBuzzerNow !== myName) {
+              showStatus(`🔒 ${activeBuzzerNow} buzzed in first!`);
+              return;
+            }
 
             const ans = (card && card.answer ? card.answer : "").trim();
             const ansUpper = ans.toUpperCase();
@@ -5374,60 +5402,105 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
               (ansNorm.length > 0 && optNorm === ansNorm);
 
             const now = Date.now();
-            const bKey = sanitizeKey(buzzer.name);
+            const pKey = sanitizeKey(myName);
 
-            if (isCorrect) {
-              stopTimerAudio();
-              lastTimerEndAt = 0;
-              runTransaction(gameSubRef(`scores/${bKey}`), (existing) => {
-                if (existing === null) return { name: buzzer.name, score: 1 };
-                return { name: existing.name || buzzer.name, score: (existing.score || 0) + 1 };
-              }).catch(() => {});
+            if (wasBuzzed) {
+              const autoGradedToken = `${cardIdx}_${buzzer.ts || 0}_${letter}`;
+              if (state && state.lastAutoChoiceGrade === autoGradedToken) return;
 
-              update(liveRef, {
-                selectedChoice: letter,
-                lastAutoChoiceGrade: autoGradedToken,
-                buzzer: null,
-                revealed: true,
-                correctTs: now,
-                timerEndAt: 0,
-                timerPausedRemainingMs: 0,
-                timerDurationMs: 0,
-                updatedAt: now
-              }).then(() => {
-                showStatus(`✅ ${buzzer.name} picked ${letter} — Correct (+1)!`);
-              }).catch(err => {
-                showStatus("Firebase write error: " + err.message);
-              });
-            } else {
-              const nextEliminated = Array.from(new Set([...eliminated, letter]));
-              const pausedMs = state && typeof state.timerPausedRemainingMs === "number"
-                ? state.timerPausedRemainingMs : 0;
+              if (isCorrect) {
+                stopTimerAudio();
+                lastTimerEndAt = 0;
+                runTransaction(gameSubRef(`scores/${pKey}`), (existing) => {
+                  if (existing === null) return { name: myName, score: 2 };
+                  return { name: existing.name || myName, score: (existing.score || 0) + 2 };
+                }).catch(() => {});
 
-              runTransaction(gameSubRef(`scores/${bKey}`), (existing) => {
-                if (existing === null) return { name: buzzer.name, score: -1 };
-                return { name: existing.name || buzzer.name, score: (existing.score || 0) - 1 };
-              }).catch(() => {});
+                update(liveRef, {
+                  selectedChoice: letter,
+                  lastAutoChoiceGrade: autoGradedToken,
+                  buzzer: null,
+                  revealed: true,
+                  correctTs: now,
+                  timerEndAt: 0,
+                  timerPausedRemainingMs: 0,
+                  timerDurationMs: 0,
+                  updatedAt: now
+                }).then(() => {
+                  showStatus(`✅ ${myName} buzzed & picked ${letter} — Correct (+2)!`);
+                }).catch(err => {
+                  showStatus("Firebase write error: " + err.message);
+                });
+              } else {
+                const nextEliminated = Array.from(new Set([...eliminated, letter]));
+                const pausedMs = state && typeof state.timerPausedRemainingMs === "number"
+                  ? state.timerPausedRemainingMs : 0;
 
-              const wrongUpdates = {
-                selectedChoice: null,
-                eliminatedChoices: nextEliminated,
-                lastAutoChoiceGrade: autoGradedToken,
-                [`lockedOutPlayers/${bKey}`]: true,
-                buzzer: null,
-                wrongTs: now,
-                timerPausedRemainingMs: 0,
-                updatedAt: now
-              };
-              if (pausedMs > 0) {
-                wrongUpdates.timerEndAt = now + pausedMs;
+                runTransaction(gameSubRef(`scores/${pKey}`), (existing) => {
+                  if (existing === null) return { name: myName, score: -1 };
+                  return { name: existing.name || myName, score: (existing.score || 0) - 1 };
+                }).catch(() => {});
+
+                const wrongUpdates = {
+                  selectedChoice: null,
+                  eliminatedChoices: nextEliminated,
+                  lastAutoChoiceGrade: autoGradedToken,
+                  [`lockedOutPlayers/${pKey}`]: true,
+                  buzzer: null,
+                  wrongTs: now,
+                  timerPausedRemainingMs: 0,
+                  updatedAt: now
+                };
+                if (pausedMs > 0) {
+                  wrongUpdates.timerEndAt = now + pausedMs;
+                }
+
+                update(liveRef, wrongUpdates).then(() => {
+                  showStatus(`❌ ${myName} buzzed & picked ${letter} (−1) — Steal open!`);
+                }).catch(err => {
+                  showStatus("Firebase write error: " + err.message);
+                });
               }
+            } else {
+              // Unbuzzed selection: +1 if correct, 0 if wrong (no lockout of other players)
+              if (isCorrect) {
+                stopTimerAudio();
+                lastTimerEndAt = 0;
+                runTransaction(gameSubRef(`scores/${pKey}`), (existing) => {
+                  if (existing === null) return { name: myName, score: 1 };
+                  return { name: existing.name || myName, score: (existing.score || 0) + 1 };
+                }).catch(() => {});
 
-              update(liveRef, wrongUpdates).then(() => {
-                showStatus(`❌ ${buzzer.name} picked ${letter} (−1) — Steal open!`);
-              }).catch(err => {
-                showStatus("Firebase write error: " + err.message);
-              });
+                update(liveRef, {
+                  selectedChoice: letter,
+                  buzzer: null,
+                  revealed: true,
+                  correctTs: now,
+                  timerEndAt: 0,
+                  timerPausedRemainingMs: 0,
+                  timerDurationMs: 0,
+                  updatedAt: now
+                }).then(() => {
+                  showStatus(`✅ ${myName} picked ${letter} — Correct (+1)!`);
+                }).catch(err => {
+                  showStatus("Firebase write error: " + err.message);
+                });
+              } else {
+                const nextPlayerAttempts = Array.from(new Set([...myAttempts, letter]));
+                const attemptUpdates = {
+                  wrongTs: now,
+                  updatedAt: now
+                };
+                if (cardIdx >= 0) {
+                  attemptUpdates[`mcAttempts/${cardIdx}/${pKey}`] = nextPlayerAttempts;
+                  attemptUpdates[`mcUsedUnbuzzed/${cardIdx}/${pKey}`] = true;
+                }
+                update(liveRef, attemptUpdates).then(() => {
+                  showStatus(`❌ ${myName} picked ${letter} (0 pts) — 1 unbuzzed pick used.`);
+                }).catch(err => {
+                  showStatus("Firebase write error: " + err.message);
+                });
+              }
             }
           });
         }
@@ -6168,7 +6241,9 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         const peekLockedMap = (state && state.peekLockedOutGM) || {};
         const myBuzzKey = myBuzzName ? sanitizeKey(myBuzzName) : "";
         const isPeekLockedGM = !!(isGameMaster && myBuzzKey && peekLockedMap[myBuzzKey]);
-        const isLockedOut = !!(myBuzzKey && (lockedOutMap[myBuzzKey] || isPeekLockedGM));
+        const usedUnbuzzedCardMap = (state && state.mcUsedUnbuzzed && state.cardIndex >= 0 && state.mcUsedUnbuzzed[state.cardIndex]) || {};
+        const isUnbuzzedLocked = !!(myBuzzKey && !isGameMaster && usedUnbuzzedCardMap[myBuzzKey]);
+        const isLockedOut = !!(myBuzzKey && (lockedOutMap[myBuzzKey] || isPeekLockedGM || isUnbuzzedLocked));
         if (!myBuzzName) {
           buzzBtn.disabled = true;
           buzzBtn.title = "Enter your name above to buzz";
@@ -6176,7 +6251,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
           buzzBtn.disabled = true;
           buzzBtn.title = isPeekLockedGM
             ? "Locked out for this card after peeking"
-            : "Locked out from stealing on this card";
+            : (isUnbuzzedLocked ? "Already made an unbuzzed pick on this card" : "Locked out from stealing on this card");
         } else if (buzzer && buzzer.name) {
           buzzBtn.disabled = true;
           buzzBtn.title = buzzer.name === myBuzzName ? "You Buzzed In!" : `Locked (${buzzer.name})`;
