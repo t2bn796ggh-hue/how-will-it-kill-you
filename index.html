@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -4727,7 +4726,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       }
       const curCardIdx = currentState && typeof currentState.cardIndex === "number" ? currentState.cardIndex : -1;
       const usedUnbuzzedMap = (currentState && currentState.mcUsedUnbuzzed && curCardIdx >= 0 && currentState.mcUsedUnbuzzed[curCardIdx]) || {};
-      if (!isGameMaster && usedUnbuzzedMap[buzzKey]) {
+      if (usedUnbuzzedMap[buzzKey]) {
         showStatus("You already made an unbuzzed pick on this card and cannot buzz in.");
         return;
       }
@@ -5336,7 +5335,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       const myAttempts = (myKey && Array.isArray(mcAttemptsForCard[myKey])) ? mcAttemptsForCard[myKey] : [];
       const mcUsedUnbuzzedForCard = (state && state.mcUsedUnbuzzed && cardIdx >= 0 && state.mcUsedUnbuzzed[cardIdx]) || {};
       const hasUsedUnbuzzed = !!(myKey && mcUsedUnbuzzedForCard[myKey]);
-      const canClickUnbuzzed = !!(myName && !isGameMaster && !hasBuzzer && !myLockedOut && !hasUsedUnbuzzed && !(state && state.revealed));
+      const canClickUnbuzzed = !!(myName && !hasBuzzer && !myLockedOut && !hasUsedUnbuzzed && !(state && state.revealed));
       const canClickChoice = (isBuzzedPlayer || canClickUnbuzzed) && !selected && !(state && state.revealed);
 
       if (selected) {
@@ -5345,8 +5344,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         choicesHintEl.textContent = "Buzzed in — Pick an answer (+2 right, −1 wrong):";
       } else if (hasBuzzer) {
         choicesHintEl.textContent = `🔒 ${buzzer.name} buzzed in — other answers locked`;
-      } else if (isGameMaster) {
-        choicesHintEl.textContent = "Auto-graded MC (GM does not score MC)";
+
       } else if (myLockedOut) {
         choicesHintEl.textContent = "Locked out from answering this card.";
       } else if (hasUsedUnbuzzed) {
@@ -6242,7 +6240,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         const myBuzzKey = myBuzzName ? sanitizeKey(myBuzzName) : "";
         const isPeekLockedGM = !!(isGameMaster && myBuzzKey && peekLockedMap[myBuzzKey]);
         const usedUnbuzzedCardMap = (state && state.mcUsedUnbuzzed && state.cardIndex >= 0 && state.mcUsedUnbuzzed[state.cardIndex]) || {};
-        const isUnbuzzedLocked = !!(myBuzzKey && !isGameMaster && usedUnbuzzedCardMap[myBuzzKey]);
+        const isUnbuzzedLocked = !!(myBuzzKey && usedUnbuzzedCardMap[myBuzzKey]);
         const isLockedOut = !!(myBuzzKey && (lockedOutMap[myBuzzKey] || isPeekLockedGM || isUnbuzzedLocked));
         if (!myBuzzName) {
           buzzBtn.disabled = true;
