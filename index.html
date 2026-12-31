@@ -7914,10 +7914,17 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         const now = Date.now();
         const endsAt = now + TIMER_60_MS;
         const roundId = "grp_draw_" + now;
-        const answerPool = allCards.map(c => (c && c.answer ? c.answer.trim() : "")).filter(Boolean);
-        const promptText = answerPool.length > 0
-          ? answerPool[Math.floor(Math.random() * answerPool.length)]
-          : ((currentState && currentState.cardIndex >= 0 && allCards[currentState.cardIndex] && allCards[currentState.cardIndex].answer) || "Draw the clue!");
+        const activeCard = (currentState && currentState.cardIndex >= 0 && allCards[currentState.cardIndex]) || null;
+        const activeMode = activeCard ? getCardMode(activeCard) : "";
+        let promptText = "";
+        if (activeMode === "draw" && activeCard && activeCard.prompt && activeCard.prompt.trim()) {
+          promptText = activeCard.prompt.trim();
+        } else {
+          const answerPool = allCards.map(c => (c && c.answer ? c.answer.trim() : "")).filter(Boolean);
+          promptText = answerPool.length > 0
+            ? answerPool[Math.floor(Math.random() * answerPool.length)]
+            : ((activeCard && activeCard.answer && activeCard.answer.trim()) || (activeCard && activeCard.prompt && activeCard.prompt.trim()) || "Draw the clue!");
+        }
         update(liveRef, {
           timerEndAt: endsAt,
           timerPausedRemainingMs: 0,
