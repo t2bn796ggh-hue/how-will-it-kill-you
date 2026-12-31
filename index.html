@@ -2936,6 +2936,9 @@
     body.player-eliminated {
       filter: grayscale(100%) contrast(0.92);
     }
+    body.player-eliminated:has(#startScreen:not(.hidden)) {
+      filter: none;
+    }
     body.player-eliminated button,
     body.player-eliminated input,
     body.player-eliminated textarea,
@@ -2962,7 +2965,9 @@
     body.player-eliminated #gmPickerBackdrop,
     body.player-eliminated #gmPickerBackdrop *,
     body.player-eliminated #addClueBackdrop,
-    body.player-eliminated #addClueBackdrop * {
+    body.player-eliminated #addClueBackdrop *,
+    body.player-eliminated #startScreen,
+    body.player-eliminated #startScreen * {
       pointer-events: auto !important;
       opacity: 1;
     }
@@ -2970,6 +2975,10 @@
     body.winner-screen-active,
     body.winner-screen-active #gameContainer {
       filter: grayscale(70%) brightness(0.78);
+    }
+    body.winner-screen-active:has(#startScreen:not(.hidden)),
+    body.winner-screen-active:has(#startScreen:not(.hidden)) #startScreen {
+      filter: none !important;
     }
 
     body.winner-screen-active #gameHeader,
@@ -6185,10 +6194,17 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         if (voteBackdrop) voteBackdrop.classList.add("hidden");
         closeWinnerModal();
       }
-      if (state && state.status === "ended" && !isGameMaster) {
-        showStartScreen();
-        showStatus("Game Master started a new lobby.");
-        return;
+      if (state && state.status === "ended") {
+        winnerAnnouncedForGame = false;
+        localEliminatedPlayed = new Set();
+        clickingClockStartedForKey = "";
+        lastShownFinalScoresTs = 0;
+        lastAutoArmedCardToken = null;
+        if (!isGameMaster) {
+          showStartScreen();
+          showStatus("Game ended — returned to Lobby.");
+          return;
+        }
       }
       if (state && state.status === "finished" && state.finalScoresAt && state.finalScoresAt !== lastShownFinalScoresTs) {
         lastShownFinalScoresTs = state.finalScoresAt;
@@ -7061,12 +7077,17 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       lastSeenPeekId = null;
       setActiveGameCode("");
       document.body.classList.remove("desktop-mode");
-      document.body.classList.remove("desktop-mode");
       document.body.classList.remove("draw-modal-open");
+      document.body.classList.remove("player-eliminated");
+      document.body.classList.remove("winner-screen-active");
       const dBackdrop = document.getElementById("drawBackdrop");
       if (dBackdrop) dBackdrop.classList.add("hidden");
+      if (typeof finalScoresBackdrop !== "undefined" && finalScoresBackdrop) finalScoresBackdrop.classList.add("hidden");
+      if (typeof winnerBackdrop !== "undefined" && winnerBackdrop) winnerBackdrop.classList.add("hidden");
+      if (typeof voteBackdrop !== "undefined" && voteBackdrop) voteBackdrop.classList.add("hidden");
       gameContainerEl.classList.add("hidden");
       startScreenEl.classList.remove("hidden");
+      if (typeof renderLobbyRoster === "function") renderLobbyRoster();
       if (playerName) {
         lobbyNameInput.value = playerName;
       }
