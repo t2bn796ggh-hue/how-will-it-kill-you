@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -8438,7 +8439,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
             reference: (r[9] || "").trim(),
             mode: (r[10] || "").trim(),
             cardId: (r[11] || "").trim(),
-            explanation: (r[12] || "").trim()
+            explanation: (r[13] || "").trim()
           }));
 
         decks = [...new Set(allCards.map(c => c.deck).filter(Boolean))];
