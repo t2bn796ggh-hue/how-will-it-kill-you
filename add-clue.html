@@ -77,50 +77,8 @@
       font-family: inherit;
       outline: none;
     }
-    input[type="file"] {
-      padding: 8px;
-      font-size: 0.84rem;
-    }
     input:focus, select:focus, textarea:focus { border-color: var(--secondary); }
     textarea { min-height: 78px; resize: vertical; }
-    .hint {
-      font-size: 0.76rem;
-      color: var(--muted);
-    }
-    .preview-wrap {
-      display: none;
-      flex-direction: column;
-      gap: 6px;
-      background: rgba(15, 23, 42, 0.8);
-      border: 1px solid var(--card-border);
-      border-radius: 10px;
-      padding: 8px;
-    }
-    .preview-wrap.visible { display: flex; }
-    .preview-img {
-      width: 100%;
-      max-height: 190px;
-      object-fit: contain;
-      border-radius: 8px;
-      background: #020617;
-    }
-    .preview-meta {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 0.76rem;
-      color: #cbd5e1;
-    }
-    .clear-file-btn {
-      background: rgba(239, 68, 68, 0.18);
-      color: #fca5a5;
-      border: 1px solid rgba(239, 68, 68, 0.45);
-      border-radius: 6px;
-      padding: 3px 8px;
-      font-size: 0.74rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
     .status {
       font-size: 0.84rem;
       min-height: 1.2em;
@@ -187,19 +145,7 @@
       <input id="clueAnswerInput" type="text" maxlength="300" placeholder="Correct answer..." />
     </div>
     <div class="field">
-      <label for="clueFileInput">Upload Image File (optional — saves to Google Drive)</label>
-      <input id="clueFileInput" type="file" accept="image/*" />
-      <div class="hint">Auto-compressed to JPEG (max 1000px wide, &lt;1.5 MB) before uploading to Drive.</div>
-      <div id="previewWrap" class="preview-wrap">
-        <img id="previewImg" class="preview-img" alt="Selected clue image preview" />
-        <div class="preview-meta">
-          <span id="previewLabel"></span>
-          <button id="clearFileBtn" type="button" class="clear-file-btn">Remove</button>
-        </div>
-      </div>
-    </div>
-    <div class="field">
-      <label for="clueImageInput">Or Image URL (optional)</label>
+      <label for="clueImageInput">Image URL (optional)</label>
       <input id="clueImageInput" type="url" maxlength="500" placeholder="https://example.com/image.jpg" />
     </div>
     <div class="field">
@@ -228,8 +174,6 @@
     const CLUE_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbyhLiw2yiB2w841puL84D0BX9GGSsvU1lF_85dLHrIwF5L6xJkOTgAljiodzOqF783s/exec";
     const CLUE_COOLDOWN_LIMIT = 5;
     const CLUE_COOLDOWN_MS = 10 * 60 * 1000;
-    const MAX_RAW_BYTES = 10 * 1024 * 1024;
-    const MAX_COMPRESSED_BYTES = 1.5 * 1024 * 1024;
 
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
@@ -243,124 +187,10 @@
     const titleInput = document.getElementById("clueTitleInput");
     const promptInput = document.getElementById("cluePromptInput");
     const answerInput = document.getElementById("clueAnswerInput");
-    const fileInput = document.getElementById("clueFileInput");
-    const previewWrap = document.getElementById("previewWrap");
-    const previewImg = document.getElementById("previewImg");
-    const previewLabel = document.getElementById("previewLabel");
-    const clearFileBtn = document.getElementById("clearFileBtn");
     const imageInput = document.getElementById("clueImageInput");
     const refInput = document.getElementById("clueRefInput");
     const statusEl = document.getElementById("addClueStatus");
     const submitBtn = document.getElementById("submitClueBtn");
-
-    let preparedUpload = null; // { filename, mimeType, base64, dataUrl, approxBytes }
-
-    function clearSelectedFile() {
-      preparedUpload = null;
-      if (fileInput) fileInput.value = "";
-      if (previewWrap) previewWrap.classList.remove("visible");
-      if (previewImg) previewImg.removeAttribute("src");
-      if (previewLabel) previewLabel.textContent = "";
-    }
-
-    function compressImageFile(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => reject(new Error("Could not read selected image."));
-        reader.onload = () => {
-          const img = new Image();
-          img.onerror = () => reject(new Error("Unsupported or corrupted image file."));
-          img.onload = () => {
-            const maxDim = 1000;
-            let { width, height } = img;
-            if (width > maxDim || height > maxDim) {
-              if (width >= height) {
-                height = Math.round((height * maxDim) / width);
-                width = maxDim;
-              } else {
-                width = Math.round((width * maxDim) / height);
-                height = maxDim;
-              }
-            }
-            const canvas = document.createElement("canvas");
-            canvas.width = width;
-            canvas.height = height;
-            const ctx = canvas.getContext("2d");
-            ctx.fillStyle = "#ffffff";
-            ctx.fillRect(0, 0, width, height);
-            ctx.drawImage(img, 0, 0, width, height);
-
-            let quality = 0.82;
-            let dataUrl = canvas.toDataURL("image/jpeg", quality);
-            let base64 = dataUrl.split(",")[1] || "";
-            let approxBytes = Math.round((base64.length * 3) / 4);
-
-            while (approxBytes > MAX_COMPRESSED_BYTES && quality > 0.45) {
-              quality -= 0.1;
-              dataUrl = canvas.toDataURL("image/jpeg", quality);
-              base64 = dataUrl.split(",")[1] || "";
-              approxBytes = Math.round((base64.length * 3) / 4);
-            }
-
-            if (approxBytes > MAX_COMPRESSED_BYTES) {
-              reject(new Error("Image is still too large after compression (max 1.5 MB)."));
-              return;
-            }
-
-            const baseName = (file.name || "clue-image").replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9_-]/g, "_");
-            resolve({
-              filename: `${baseName}.jpg`,
-              mimeType: "image/jpeg",
-              base64,
-              dataUrl,
-              approxBytes
-            });
-          };
-          img.src = reader.result;
-        };
-        reader.readAsDataURL(file);
-      });
-    }
-
-    if (fileInput) {
-      fileInput.addEventListener("change", async () => {
-        const file = fileInput.files && fileInput.files[0];
-        if (!file) {
-          clearSelectedFile();
-          return;
-        }
-        if (!file.type || !file.type.startsWith("image/")) {
-          statusEl.style.color = "#fca5a5";
-          statusEl.textContent = "Please choose an image file.";
-          clearSelectedFile();
-          return;
-        }
-        if (file.size > MAX_RAW_BYTES) {
-          statusEl.style.color = "#fca5a5";
-          statusEl.textContent = "Image file must be 10 MB or smaller.";
-          clearSelectedFile();
-          return;
-        }
-
-        statusEl.style.color = "#93c5fd";
-        statusEl.textContent = "Compressing image...";
-        try {
-          preparedUpload = await compressImageFile(file);
-          previewImg.src = preparedUpload.dataUrl;
-          const kb = Math.round(preparedUpload.approxBytes / 1024);
-          previewLabel.textContent = `${preparedUpload.filename} (~${kb} KB)`;
-          previewWrap.classList.add("visible");
-          statusEl.style.color = "#cbd5e1";
-          statusEl.textContent = "Image ready to upload to Google Drive.";
-        } catch (err) {
-          clearSelectedFile();
-          statusEl.style.color = "#fca5a5";
-          statusEl.textContent = err.message;
-        }
-      });
-    }
-
-    if (clearFileBtn) clearFileBtn.addEventListener("click", clearSelectedFile);
 
     function getHistory() {
       try {
@@ -375,8 +205,7 @@
     function updateCooldownUI() {
       const list = getHistory();
       if (list.length >= CLUE_COOLDOWN_LIMIT) {
-        const oldest = list[0];
-        const minsLeft = Math.max(1, Math.ceil((CLUE_COOLDOWN_MS - (Date.now() - oldest)) / 60000));
+        const minsLeft = Math.max(1, Math.ceil((CLUE_COOLDOWN_MS - (Date.now() - list[0])) / 60000));
         statusEl.style.color = "#fca5a5";
         statusEl.textContent = `Cooldown active (5/5 sent). Try again in ~${minsLeft} min.`;
         submitBtn.disabled = true;
@@ -415,27 +244,16 @@
         prompt,
         answer,
         imageUrl,
-        reference,
-        imageUpload: preparedUpload
-          ? {
-              filename: preparedUpload.filename,
-              mimeType: preparedUpload.mimeType,
-              base64: preparedUpload.base64
-            }
-          : null
+        reference
       };
 
       submitBtn.disabled = true;
       statusEl.style.color = "#93c5fd";
-      statusEl.textContent = preparedUpload ? "Uploading image to Drive & sending clue..." : "Sending for review...";
+      statusEl.textContent = "Sending for review...";
 
       try {
         const subKey = "clue_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
-        const dbPayload = { ...payload };
-        delete dbPayload.imageUpload;
-        dbPayload.hasDriveUpload = !!preparedUpload;
-        dbPayload.uploadFilename = preparedUpload ? preparedUpload.filename : "";
-        await set(ref(db, `clueSubmissions/${subKey}`), dbPayload);
+        await set(ref(db, `clueSubmissions/${subKey}`), payload);
 
         if (CLUE_WEBHOOK_URL) {
           await fetch(CLUE_WEBHOOK_URL, {
@@ -454,7 +272,6 @@
         answerInput.value = "";
         imageInput.value = "";
         refInput.value = "";
-        clearSelectedFile();
         statusEl.style.color = "#34d399";
         statusEl.textContent = `Clue sent for review! (${list.length}/${CLUE_COOLDOWN_LIMIT} used)`;
         updateCooldownUI();
