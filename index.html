@@ -2286,20 +2286,28 @@
       justify-content: space-between;
       align-items: center;
     }
+    .lobby-icon-picker-wrap {
+      overflow: hidden;
+    }
     .lobby-icon-grid {
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
+      grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
       gap: 8px;
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
     }
     .lobby-icon-btn {
+      min-width: 0;
+      width: 100%;
       background: rgba(30, 41, 59, 0.85);
       border: 1.5px solid rgba(148, 163, 184, 0.3);
       border-radius: 12px;
-      padding: 6px 4px;
+      padding: 8px 6px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 4px;
+      gap: 5px;
       cursor: pointer;
       color: #e2e8f0;
       transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
@@ -2324,16 +2332,17 @@
       transform: none;
     }
     .lobby-icon-btn img {
-      width: 36px;
-      height: 36px;
+      width: 48px;
+      height: 48px;
+      max-width: 100%;
       object-fit: contain;
       border-radius: 50%;
       display: block;
     }
     .lobby-icon-btn span {
-      font-size: 0.65rem;
+      font-size: 0.7rem;
       font-weight: 700;
-      line-height: 1.1;
+      line-height: 1.15;
       text-align: center;
       white-space: nowrap;
       overflow: hidden;
