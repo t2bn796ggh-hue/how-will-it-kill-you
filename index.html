@@ -2981,6 +2981,31 @@
       cursor: pointer;
     }
 
+
+    .survival-pause-icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border-radius: 50%;
+      border: 1.5px solid #c99b49;
+      background: rgba(15, 23, 42, 0.92);
+      color: #fde6b1;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    .survival-pause-icon-btn:hover {
+      transform: scale(1.06);
+      background: rgba(30, 41, 59, 0.96);
+    }
+    .survival-pause-icon-btn.is-paused {
+      border-color: #f59e0b;
+      background: rgba(120, 53, 15, 0.92);
+      color: #fef08a;
+    }
+
   </style>
 </head>
 <body>
@@ -3088,8 +3113,13 @@
       </div>
     </header>
     <div id="survivalHudBar" style="display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;">
-      <span id="mySurvivalTimerPill" class="survival-timer-pill hidden">⏳ Your Time: <strong id="mySurvivalTimerVal">--:--</strong></span>
-      <button id="pauseSurvivalTimersBtn" type="button" class="survival-timer-pill hidden" style="cursor:pointer;">⏸ Pause Timers</button>
+      <span id="mySurvivalTimerPill" class="survival-timer-pill hidden">⏳ death clock: <strong id="mySurvivalTimerVal">--:--</strong></span>
+      <button id="pauseSurvivalTimersBtn" type="button" class="survival-pause-icon-btn hidden" title="Pause Timers" aria-label="Pause Timers">
+        <svg id="pauseSurvivalIconSvg" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <rect x="3" y="2.5" width="3.2" height="11" rx="0.8" />
+          <rect x="9.8" y="2.5" width="3.2" height="11" rx="0.8" />
+        </svg>
+      </button>
     </div>
 
     <div id="statusBar" class="status-bar">Loading card database...</div>
@@ -8751,7 +8781,14 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         const showPause = !!(isGameMaster && st && st.started);
         pauseSurvivalTimersBtn.classList.toggle("hidden", !showPause);
         if (showPause) {
-          pauseSurvivalTimersBtn.textContent = st.paused ? "▶ Resume Timers" : "⏸ Pause Timers";
+          const isPaused = !!st.paused;
+          pauseSurvivalTimersBtn.classList.toggle("is-paused", isPaused);
+          const label = isPaused ? "Resume Timers" : "Pause Timers";
+          pauseSurvivalTimersBtn.title = label;
+          pauseSurvivalTimersBtn.setAttribute("aria-label", label);
+          pauseSurvivalTimersBtn.innerHTML = isPaused
+            ? '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><polygon points="4,2.5 13.5,8 4,13.5" /></svg>'
+            : '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3" y="2.5" width="3.2" height="11" rx="0.8" /><rect x="9.8" y="2.5" width="3.2" height="11" rx="0.8" /></svg>';
         }
       }
 
