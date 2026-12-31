@@ -6527,11 +6527,87 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
     prevBtn.addEventListener("click", goPrevCard);
     drawBtn.addEventListener("click", drawNextCard);
 
+    function parseNumericAnswer(raw) {
+      if (raw === null || raw === undefined) return NaN;
+      const cleaned = String(raw).replace(/,/g, "").match(/-?\d+(?:\.\d+)?/);
+      return cleaned ? Number(cleaned[0]) : NaN;
+    }
+
+    function scoreWitlessWagersOnReveal(state, card) {
+      if (!isGameMaster || !liveRef || !state || !card) return;
+      const deckLower = (card.deck || "").toLowerCase();
+      const modeLower = (card.mode || "").toLowerCase();
+      const isWitless = deckLower.includes("witless") || modeLower.includes("witless");
+      if (!isWitless) return;
+
+      const cardIdx = state.cardIndex;
+      const token = `${cardIdx}_${state.updatedAt || 0}`;
+      const scoredMap = state.witlessScoredCards || {};
+      if (cardIdx < 0 || scoredMap[cardIdx]) return;
+
+      const targetNum = parseNumericAnswer(card.answer);
+      if (!Number.isFinite(targetNum)) return;
+
+      const responses = state.responses || {};
+      const scores = state.scores || {};
+      const guesses = [];
+
+      Object.entries(responses).forEach(([key, data]) => {
+        if (!data || typeof data.text !== "string") return;
+        const val = parseNumericAnswer(data.text);
+        if (!Number.isFinite(val)) return;
+        const rounded = Math.round(val);
+        guesses.push({ key, name: data.name || key, value: rounded });
+      });
+
+      if (guesses.length === 0) return;
+
+      const underOrExact = guesses
+        .filter((g) => g.value <= targetNum)
+        .sort((a, b) => (targetNum - a.value) - (targetNum - b.value));
+
+      const now = Date.now();
+      const updates = {
+        [`witlessScoredCards/${cardIdx}`]: token,
+        updatedAt: now
+      };
+
+      if (underOrExact.length === 0) {
+        // Everyone guessed HIGHER than the answer: lose 10s (survival clock) AND note -10 pts penalty in status
+        const playerKeys = Object.keys(scores).filter((k) => scores[k] && typeof scores[k].name === "string");
+        playerKeys.forEach((k) => {
+          adjustPlayerSurvivalTime(k, -10, true);
+        });
+        update(liveRef, updates).catch(() => {});
+        showStatus("📉 Everyone guessed over! All players lose 10s (and −10 pts note).");
+        return;
+      }
+
+      const firstPlace = underOrExact[0];
+      adjustPlayerSurvivalTime(firstPlace.key, 20, true);
+
+      const secondPlace = underOrExact.find((g) => g.key !== firstPlace.key);
+      if (secondPlace) {
+        adjustPlayerSurvivalTime(secondPlace.key, 10, true);
+      }
+
+      update(liveRef, updates).catch(() => {});
+      const msg = secondPlace
+        ? `🎯 Witless Wagers: ${firstPlace.name} (+20s), ${secondPlace.name} (+10s)`
+        : `🎯 Witless Wagers: ${firstPlace.name} (+20s)`;
+      showStatus(msg);
+    }
+
     revealBtn.addEventListener("click", () => {
       if (!isGameMaster || currentState.cardIndex < 0) return;
+      const nextRevealed = !currentState.revealed;
       update(liveRef, {
-        revealed: !currentState.revealed,
+        revealed: nextRevealed,
         updatedAt: Date.now()
+      }).then(() => {
+        if (nextRevealed && allCards[currentState.cardIndex]) {
+          scoreWitlessWagersOnReveal({ ...currentState, revealed: true }, allCards[currentState.cardIndex]);
+        }
       }).catch(err => {
         showStatus("Firebase write error: " + err.message);
       });
