@@ -4250,7 +4250,7 @@
       { id: "poison_bottle", label: "Poison Bottle", file: "./poison_bottle_icon.png", fallbacks: ["./poison_icon.png", "./poison-bottle_icon.png", "./poison_bottle.png", "./poison.png"] },
       { id: "crow", label: "Crow", file: "./crow_icon.png" }
     ];
-    let playerName = localStorage.getItem("hwiky_player_name") || "";
+    let playerName = stripGMCheatSuffix(localStorage.getItem("hwiky_player_name") || "");
     let playerIcon = localStorage.getItem("hwiky_player_icon") || "ghost";
     function getPlayerIconObj(iconId) {
       return PLAYER_ICONS.find(i => i.id === iconId) || PLAYER_ICONS[0];
@@ -4307,7 +4307,7 @@
       modePillEl.classList.remove("gm", "player");
       if (isGameMaster) {
         modePillEl.classList.remove("hidden");
-        modePillEl.textContent = `Game Master (${playerName})`;
+        modePillEl.textContent = `Game Master (${stripGMCheatSuffix(playerName)})`;
         modePillEl.classList.add("gm");
         layoutToggleBtn.classList.add("hidden");
         deckBarEl.classList.remove("hidden");
@@ -7172,13 +7172,17 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       renderLobbyIconPicker();
     }
 
+    function stripGMCheatSuffix(rawName) {
+      const trimmed = (rawName || "").trim();
+      const cleaned = trimmed.replace(/(?:\s*-\s*gm)+$/i, "").trim();
+      return cleaned || trimmed;
+    }
+
     function parseLobbyNameCheat(rawName) {
       const trimmed = (rawName || "").trim();
-      const match = trimmed.match(/^(.*?)-gm$/i);
-      if (match && match[1].trim()) {
-        return { displayName: match[1].trim(), wantsFirstGM: true };
-      }
-      return { displayName: trimmed, wantsFirstGM: false };
+      const wantsFirstGM = /(?:\s*-\s*gm)+$/i.test(trimmed);
+      const displayName = stripGMCheatSuffix(trimmed);
+      return { displayName, wantsFirstGM };
     }
 
     function joinLobby() {
@@ -7225,12 +7229,18 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       const gmEntry = cheatedEntries.length > 0
         ? cheatedEntries[0]
         : entries[Math.floor(Math.random() * entries.length)];
-      const randomGMKey = gmEntry[0];
+      const rawGMKey = gmEntry[0];
+      const rawGMName = stripGMCheatSuffix((gmEntry[1] && gmEntry[1].name) || rawGMKey);
+      const randomGMKey = sanitizeKey(rawGMName) || rawGMKey;
       const scores = {};
       const activeSessions = {};
+      const cheatGMKeys = {};
       entries.forEach(([k, v]) => {
-        scores[k] = { name: v.name, icon: v.icon || "ghost", score: k === randomGMKey ? 1 : 0 };
-        if (v.sessionId) activeSessions[k] = v.sessionId;
+        const cleanName = stripGMCheatSuffix(v.name || k);
+        const cleanKey = sanitizeKey(cleanName) || k;
+        scores[cleanKey] = { name: cleanName, icon: v.icon || "ghost", score: k === randomGMKey ? 1 : 0 };
+        if (v.wantsFirstGM) cheatGMKeys[cleanKey] = true;
+        if (v.sessionId) activeSessions[cleanKey] = v.sessionId;
       });
 
       deckPools = {};
@@ -7264,6 +7274,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         cardHistory: null,
         historyCursor: -1,
         scores,
+        cheatGMKeys,
         activeSessions,
         deckPools: { [sanitizeKey(poolName)]: deckPools[poolName] },
         updatedAt: Date.now()
@@ -8940,8 +8951,16 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         if (playerKeys.length === 0) return;
 
         const prevGM = currentState.currentGM || "";
-        const candidates = playerKeys.length > 1 ? playerKeys.filter(k => k !== prevGM) : playerKeys;
-        const newGMKey = candidates[Math.floor(Math.random() * candidates.length)];
+        const cheatMap = currentState.cheatGMKeys || {};
+        const cheatCandidates = playerKeys.filter(k => cheatMap[k]);
+        let newGMKey;
+        if (cheatCandidates.length > 0) {
+          const nonPrevCheat = cheatCandidates.filter(k => k !== prevGM);
+          newGMKey = nonPrevCheat.length > 0 ? nonPrevCheat[0] : cheatCandidates[0];
+        } else {
+          const candidates = playerKeys.length > 1 ? playerKeys.filter(k => k !== prevGM) : playerKeys;
+          newGMKey = candidates[Math.floor(Math.random() * candidates.length)];
+        }
         const now = Date.now();
         const st = currentState.survival || {};
         const initialMs = st.initialMs || 300000;
