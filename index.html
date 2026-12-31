@@ -6463,8 +6463,27 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         }
 
         // Answer Box: Revealed to everyone (GM Peek uses the bottom-right popover button)
-        if (state.revealed && card.answer) {
-          answerTextEl.textContent = card.answer;
+        if (state.revealed && (card.answer || card.explanation)) {
+          answerTextEl.textContent = card.answer || "";
+          let expEl = document.getElementById("answerExplanationText");
+          if (!expEl) {
+            expEl = document.createElement("div");
+            expEl.id = "answerExplanationText";
+            expEl.style.marginTop = "8px";
+            expEl.style.paddingTop = "8px";
+            expEl.style.borderTop = "1px solid rgba(16, 185, 129, 0.3)";
+            expEl.style.fontSize = "0.92rem";
+            expEl.style.color = "#d1fae5";
+            expEl.style.lineHeight = "1.45";
+            answerBoxEl.appendChild(expEl);
+          }
+          if (card.explanation) {
+            expEl.textContent = card.explanation;
+            expEl.style.display = "block";
+          } else {
+            expEl.textContent = "";
+            expEl.style.display = "none";
+          }
           answerLabelEl.textContent = "Answer";
           answerBoxEl.classList.remove("gm-peek", "obscured");
           answerBoxEl.classList.add("visible");
@@ -6473,6 +6492,11 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
             revealBtn.disabled = false;
           }
         } else {
+          const expEl = document.getElementById("answerExplanationText");
+          if (expEl) {
+            expEl.textContent = "";
+            expEl.style.display = "none";
+          }
           answerBoxEl.classList.remove("visible", "gm-peek", "obscured");
           answerTextEl.textContent = "";
           if (isGameMaster) {
@@ -8413,7 +8437,8 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
               .filter(Boolean),
             reference: (r[9] || "").trim(),
             mode: (r[10] || "").trim(),
-            cardId: (r[11] || "").trim()
+            cardId: (r[11] || "").trim(),
+            explanation: (r[12] || "").trim()
           }));
 
         decks = [...new Set(allCards.map(c => c.deck).filter(Boolean))];
