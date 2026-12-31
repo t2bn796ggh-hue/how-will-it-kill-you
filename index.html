@@ -7172,22 +7172,35 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       renderLobbyIconPicker();
     }
 
+    function parseLobbyNameCheat(rawName) {
+      const trimmed = (rawName || "").trim();
+      const match = trimmed.match(/^(.*?)-gm$/i);
+      if (match && match[1].trim()) {
+        return { displayName: match[1].trim(), wantsFirstGM: true };
+      }
+      return { displayName: trimmed, wantsFirstGM: false };
+    }
+
     function joinLobby() {
       const cleaned = lobbyNameInput.value.trim();
       if (!cleaned) return;
+      const { displayName, wantsFirstGM } = parseLobbyNameCheat(cleaned);
+      if (!displayName) return;
       const taken = getTakenLobbyIcons();
       if (taken.has(playerIcon)) {
         setLobbyError("That game piece icon is already taken. Please pick another one.");
         renderLobbyIconPicker();
         return;
       }
-      playerName = cleaned;
+      playerName = displayName;
+      lobbyNameInput.value = displayName;
       localStorage.setItem("hwiky_player_name", playerName);
       const key = sanitizeKey(playerName);
       setLobbyError("");
       set(ref(db, `lobby/players/${key}`), {
         name: playerName,
         icon: playerIcon,
+        wantsFirstGM: !!wantsFirstGM,
         sessionId,
         joinedAt: Date.now()
       }).then(() => {
@@ -7206,7 +7219,12 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       if (entries.length === 0) return;
 
       const newCode = generateGameCode();
-      const gmEntry = entries[Math.floor(Math.random() * entries.length)];
+      const cheatedEntries = entries
+        .filter(([, v]) => v && v.wantsFirstGM)
+        .sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0));
+      const gmEntry = cheatedEntries.length > 0
+        ? cheatedEntries[0]
+        : entries[Math.floor(Math.random() * entries.length)];
       const randomGMKey = gmEntry[0];
       const scores = {};
       const activeSessions = {};
