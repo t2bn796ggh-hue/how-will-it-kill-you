@@ -2298,6 +2298,7 @@
       box-sizing: border-box;
     }
     .lobby-icon-btn {
+      position: relative;
       min-width: 0;
       width: 100%;
       background: rgba(30, 41, 59, 0.85);
@@ -2311,6 +2312,13 @@
       cursor: pointer;
       color: #e2e8f0;
       transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+    .lobby-icon-btn.pop-zoom {
+      z-index: 30;
+    }
+    .lobby-icon-btn.pop-zoom img {
+      transform: scale(2);
+      filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.75));
     }
     .lobby-icon-btn:hover {
       border-color: #c99b49;
@@ -2338,6 +2346,7 @@
       object-fit: contain;
       border-radius: 50%;
       display: block;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), filter 0.22s ease;
     }
     .lobby-icon-btn span {
       font-size: 0.7rem;
@@ -8674,6 +8683,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         const isSelected = item.id === playerIcon;
         const btn = document.createElement("button");
         btn.type = "button";
+        btn.dataset.iconId = item.id;
         btn.className = "lobby-icon-btn"
           + (isSelected ? " selected" : "")
           + (isTaken ? " taken" : "");
@@ -8695,6 +8705,15 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
           localStorage.setItem("hwiky_player_icon", playerIcon);
           if (lobbySelectedIconLabel) lobbySelectedIconLabel.textContent = item.label;
           renderLobbyIconPicker();
+          const activeBtn = lobbyIconGrid && lobbyIconGrid.querySelector(`[data-icon-id="${item.id}"]`);
+          if (activeBtn) {
+            activeBtn.classList.remove("pop-zoom");
+            void activeBtn.offsetWidth;
+            activeBtn.classList.add("pop-zoom");
+            window.setTimeout(() => {
+              activeBtn.classList.remove("pop-zoom");
+            }, 340);
+          }
         });
         lobbyIconGrid.appendChild(btn);
       });
