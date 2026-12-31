@@ -4953,6 +4953,19 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         activeChallenge: { name: cName, ts: now },
         updatedAt: now
       };
+      const stNow = currentState && currentState.survival ? currentState.survival : null;
+      if (stNow && stNow.started && !stNow.paused) {
+        updates["survival/paused"] = true;
+        updates["survival/pausedByChallenge"] = true;
+        updates["survival/pausedAt"] = now;
+        const scoresNow = (currentState && currentState.scores) || {};
+        Object.entries(scoresNow).forEach(([k, v]) => {
+          if (v && typeof v.name === "string") {
+            updates[`scores/${k}/timeRemainingMs`] = getRemainingSurvivalMs(k, v, now);
+            updates[`scores/${k}/lastTickAt`] = now;
+          }
+        });
+      }
       update(liveRef, updates).catch(err => {
         showStatus("Firebase write error: " + err.message);
       });
@@ -6647,16 +6660,44 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
 
     dismissChallengeBtn.addEventListener("click", () => {
       if (!isGameMaster) return;
-      update(liveRef, { activeChallenge: null, updatedAt: Date.now() });
+      const now = Date.now();
+      const stNow = currentState && currentState.survival ? currentState.survival : null;
+      const updates = { activeChallenge: null, updatedAt: now };
+      if (stNow && stNow.started && stNow.paused && stNow.pausedByChallenge) {
+        updates["survival/paused"] = false;
+        updates["survival/pausedByChallenge"] = false;
+        updates["survival/pausedAt"] = null;
+        const scoresNow = (currentState && currentState.scores) || {};
+        Object.entries(scoresNow).forEach(([k, v]) => {
+          if (v && typeof v.name === "string") {
+            updates[`scores/${k}/lastTickAt`] = now;
+          }
+        });
+      }
+      update(liveRef, updates);
     });
 
     resetChallengesBtn.addEventListener("click", () => {
       if (!isGameMaster) return;
-      update(liveRef, {
+      const now = Date.now();
+      const stNow = currentState && currentState.survival ? currentState.survival : null;
+      const updates = {
         challengesUsed: null,
         activeChallenge: null,
-        updatedAt: Date.now()
-      });
+        updatedAt: now
+      };
+      if (stNow && stNow.started && stNow.paused && stNow.pausedByChallenge) {
+        updates["survival/paused"] = false;
+        updates["survival/pausedByChallenge"] = false;
+        updates["survival/pausedAt"] = null;
+        const scoresNow = (currentState && currentState.scores) || {};
+        Object.entries(scoresNow).forEach(([k, v]) => {
+          if (v && typeof v.name === "string") {
+            updates[`scores/${k}/lastTickAt`] = now;
+          }
+        });
+      }
+      update(liveRef, updates);
     });
 
     resetScoresBtn.addEventListener("click", () => {
@@ -7357,7 +7398,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
           btn.addEventListener("click", () => {
             grantChallengeBackdrop.classList.add("hidden");
             const now = Date.now();
-            update(liveRef, {
+            const grantUpdates = {
               [`challengesUsed/${key}`]: null,
               activeChallenge: {
                 name: data.name,
@@ -7365,7 +7406,21 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
                 ts: now
               },
               updatedAt: now
-            }).then(() => {
+            };
+            const stNow = currentState && currentState.survival ? currentState.survival : null;
+            if (stNow && stNow.started && !stNow.paused) {
+              grantUpdates["survival/paused"] = true;
+              grantUpdates["survival/pausedByChallenge"] = true;
+              grantUpdates["survival/pausedAt"] = now;
+              const scoresNow = (currentState && currentState.scores) || {};
+              Object.entries(scoresNow).forEach(([k, v]) => {
+                if (v && typeof v.name === "string") {
+                  grantUpdates[`scores/${k}/timeRemainingMs`] = getRemainingSurvivalMs(k, v, now);
+                  grantUpdates[`scores/${k}/lastTickAt`] = now;
+                }
+              });
+            }
+            update(liveRef, grantUpdates).then(() => {
               showStatus(`🥊 Granted a challenge to ${data.name}!`);
             }).catch(err => {
               showStatus("Firebase write error: " + err.message);
@@ -8604,6 +8659,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         const scores = currentState.scores || {};
         const updates = {
           "survival/paused": nextPaused,
+          "survival/pausedByChallenge": false,
           "survival/pausedAt": nextPaused ? now : null,
           updatedAt: now
         };
