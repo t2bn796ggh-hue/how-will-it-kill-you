@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>➕ Submit a Clue — How Will It Kill You?</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card-border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --secondary: #3b82f6;
+      --success: #10b981;
+      --accent: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: linear-gradient(rgba(15, 23, 42, 0.72), rgba(15, 23, 42, 0.88)), url("./graveyard-bg.jpg") no-repeat center center fixed;
+      background-size: cover;
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 14px;
+    }
+    .modal-card {
+      position: relative;
+      width: 100%;
+      max-width: 480px;
+      background: linear-gradient(160deg, rgba(15, 32, 56, 0.98), rgba(10, 21, 38, 0.99));
+      border: 2px solid #c99b49;
+      border-radius: 16px;
+      padding: 24px 18px 20px;
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.72);
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    h1 {
+      font-size: 1.2rem;
+      color: #fde68a;
+      text-align: center;
+    }
+    .sub {
+      font-size: 0.84rem;
+      color: #cbd5e1;
+      line-height: 1.45;
+    }
+    ol {
+      margin: 6px 0 0 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.82rem;
+      color: #cbd5e1;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    label {
+      font-size: 0.74rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #fde6b1;
+    }
+    input, select, textarea {
+      width: 100%;
+      background: #0f172a;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-size: 0.93rem;
+      font-family: inherit;
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--secondary); }
+    textarea { min-height: 78px; resize: vertical; }
+    .status {
+      font-size: 0.84rem;
+      min-height: 1.2em;
+      color: #34d399;
+    }
+    .submit-btn {
+      width: 100%;
+      background: var(--success);
+      color: #052e16;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-weight: 900;
+      font-size: 0.96rem;
+      cursor: pointer;
+    }
+    .submit-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <main class="modal-card">
+    <h1>➕ Submit a Clue for Review</h1>
+    <div class="sub">
+      Send a new question &amp; answer directly to the review queue. Cooldown triggers after 5 submissions.
+      <ol>
+        <li>Choose card title, question, and correct answer</li>
+        <li>For Witless Wagers: Answer should be a Number</li>
+        <li>For You &amp; Haiku: The Question/ clue is the first 2 lines of a haiku (5 syllables line 1 / 7 on line 2). Separate lines with /</li>
+        <li>For Family Tree: answer should be about a beloved family member who is deceased</li>
+      </ol>
+    </div>
+
+    <div class="field">
+      <label for="clueSubmitterInput">Your Name (optional)</label>
+      <input id="clueSubmitterInput" type="text" maxlength="40" placeholder="Anonymous" />
+    </div>
+    <div class="field">
+      <label for="clueDeckInput">Deck</label>
+      <select id="clueDeckInput">
+        <option value="Beastly Departed">Beastly Departed</option>
+        <option value="Darwin Award">Darwin Award</option>
+        <option value="Definitions">Definitions</option>
+        <option value="Family Tree">Family Tree</option>
+        <option value="Famous Deaths">Famous Deaths</option>
+        <option value="Going Nuclear">Going Nuclear</option>
+        <option value="Medical Misadventures">Medical Misadventures</option>
+        <option value="Poison or Snack?">Poison or Snack?</option>
+        <option value="Pop-pourri">Pop-pourri</option>
+        <option value="Witless Wagers">Witless Wagers</option>
+        <option value="You &amp; Haiku">You &amp; Haiku</option>
+        <option value="Other">Other</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="clueTitleInput">Title</label>
+      <input id="clueTitleInput" type="text" maxlength="120" placeholder="Short clue headline..." />
+    </div>
+    <div class="field">
+      <label for="cluePromptInput">Question / Prompt</label>
+      <textarea id="cluePromptInput" maxlength="600" placeholder="Write the clue or question..."></textarea>
+    </div>
+    <div class="field">
+      <label for="clueAnswerInput">Answer</label>
+      <input id="clueAnswerInput" type="text" maxlength="300" placeholder="Correct answer..." />
+    </div>
+    <div class="field">
+      <label for="clueImageInput">Image URL (optional)</label>
+      <input id="clueImageInput" type="url" maxlength="500" placeholder="https://example.com/image.jpg" />
+    </div>
+    <div class="field">
+      <label for="clueRefInput">Reference URL (optional)</label>
+      <input id="clueRefInput" type="url" maxlength="300" placeholder="https://en.wikipedia.org/wiki/..." />
+    </div>
+    <div id="addClueStatus" class="status"></div>
+    <button id="submitClueBtn" type="button" class="submit-btn">Send for Review</button>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+    import { getDatabase, ref, set } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAwflZ0_sAKT_LmHdW8xBPgN9KW_R-NhcI",
+      authDomain: "how-will-it-kill-you.firebaseapp.com",
+      databaseURL: "https://how-will-it-kill-you-default-rtdb.firebaseio.com",
+      projectId: "how-will-it-kill-you",
+      storageBucket: "how-will-it-kill-you.firebasestorage.app",
+      messagingSenderId: "873476288401",
+      appId: "1:873476288401:web:5edf57191454f3c61cb430",
+      measurementId: "G-36CM91NP45"
+    };
+
+    const CLUE_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbyhLiw2yiB2w841puL84D0BX9GGSsvU1lF_85dLHrIwF5L6xJkOTgAljiodzOqF783s/exec";
+    const CLUE_COOLDOWN_LIMIT = 5;
+    const CLUE_COOLDOWN_MS = 10 * 60 * 1000;
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    const params = new URLSearchParams(window.location.search);
+    const roomCode = (params.get("room") || params.get("game") || "DIRECT").toUpperCase();
+    const submitterInput = document.getElementById("clueSubmitterInput");
+    if (params.get("submitter")) submitterInput.value = params.get("submitter");
+
+    const deckInput = document.getElementById("clueDeckInput");
+    const titleInput = document.getElementById("clueTitleInput");
+    const promptInput = document.getElementById("cluePromptInput");
+    const answerInput = document.getElementById("clueAnswerInput");
+    const imageInput = document.getElementById("clueImageInput");
+    const refInput = document.getElementById("clueRefInput");
+    const statusEl = document.getElementById("addClueStatus");
+    const submitBtn = document.getElementById("submitClueBtn");
+
+    function getHistory() {
+      try {
+        const raw = JSON.parse(localStorage.getItem("hwiky_clue_subs") || "[]");
+        const now = Date.now();
+        return Array.isArray(raw) ? raw.filter(ts => now - ts < CLUE_COOLDOWN_MS) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function updateCooldownUI() {
+      const list = getHistory();
+      if (list.length >= CLUE_COOLDOWN_LIMIT) {
+        const minsLeft = Math.max(1, Math.ceil((CLUE_COOLDOWN_MS - (Date.now() - list[0])) / 60000));
+        statusEl.style.color = "#fca5a5";
+        statusEl.textContent = `Cooldown active (5/5 sent). Try again in ~${minsLeft} min.`;
+        submitBtn.disabled = true;
+      } else {
+        submitBtn.disabled = false;
+      }
+    }
+    updateCooldownUI();
+
+    submitBtn.addEventListener("click", async () => {
+      const list = getHistory();
+      if (list.length >= CLUE_COOLDOWN_LIMIT) {
+        updateCooldownUI();
+        return;
+      }
+      const deck = (deckInput.value || "").trim();
+      const title = (titleInput.value || "").trim();
+      const prompt = (promptInput.value || "").trim();
+      const answer = (answerInput.value || "").trim();
+      const imageUrl = (imageInput.value || "").trim();
+      const reference = (refInput.value || "").trim();
+      const submittedBy = (submitterInput.value || "").trim() || "Anonymous";
+
+      if (!title || !prompt || !answer) {
+        statusEl.style.color = "#fca5a5";
+        statusEl.textContent = "Please fill in Title, Question/Prompt, and Answer.";
+        return;
+      }
+
+      const payload = {
+        submittedAt: new Date().toISOString(),
+        roomCode,
+        submittedBy,
+        deck,
+        title,
+        prompt,
+        answer,
+        imageUrl,
+        reference
+      };
+
+      submitBtn.disabled = true;
+      statusEl.style.color = "#93c5fd";
+      statusEl.textContent = "Sending for review...";
+
+      try {
+        const subKey = "clue_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+        await set(ref(db, `clueSubmissions/${subKey}`), payload);
+
+        if (CLUE_WEBHOOK_URL) {
+          await fetch(CLUE_WEBHOOK_URL, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(payload)
+          });
+        }
+
+        list.push(Date.now());
+        localStorage.setItem("hwiky_clue_subs", JSON.stringify(list));
+
+        titleInput.value = "";
+        promptInput.value = "";
+        answerInput.value = "";
+        imageInput.value = "";
+        refInput.value = "";
+        statusEl.style.color = "#34d399";
+        statusEl.textContent = `Clue sent for review! (${list.length}/${CLUE_COOLDOWN_LIMIT} used)`;
+        updateCooldownUI();
+      } catch (err) {
+        statusEl.style.color = "#fca5a5";
+        statusEl.textContent = "Could not submit clue: " + err.message;
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
