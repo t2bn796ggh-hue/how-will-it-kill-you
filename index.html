@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -3538,7 +3537,7 @@
           <option value="Going Nuclear">Going Nuclear</option>
           <option value="Medical Misadventures">Medical Misadventures</option>
           <option value="Poison or Snack?">Poison or Snack?</option>
-          <option value="Pop-pourri">Pop-pourri</option>
+          <option value="Pop-pourri" selected>Pop-pourri</option>
           <option value="Witless Wagers">Witless Wagers</option>
           <option value="You &amp; Haiku">You &amp; Haiku</option>
           <option value="Other">Other</option>
@@ -4247,7 +4246,7 @@
       { id: "celtic_cross", label: "Celtic Cross", file: "./celtic_cross_icon.png" },
       { id: "grim_reaper", label: "Grim Reaper", file: "./grim_reaper_icon.png" },
       { id: "hourglass", label: "Hourglass", file: "./hourglass_icon.png" },
-      { id: "poison_bottle", label: "Poison Bottle", file: "./poison_bottle_icon.png" },
+      { id: "poison_bottle", label: "Poison Bottle", file: "./poison_bottle_icon.png", fallbacks: ["./poison_icon.png", "./poison-bottle_icon.png", "./poison_bottle.png", "./poison.png"] },
       { id: "crow", label: "Crow", file: "./crow_icon.png" }
     ];
     let playerName = localStorage.getItem("hwiky_player_name") || "";
@@ -8694,7 +8693,15 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         const img = document.createElement("img");
         img.src = item.file;
         img.alt = item.label;
-        img.onerror = () => { img.style.opacity = "0.35"; };
+        const fallbacks = Array.isArray(item.fallbacks) ? item.fallbacks : [];
+        let fbIdx = 0;
+        img.onerror = () => {
+          if (fbIdx < fallbacks.length) {
+            img.src = fallbacks[fbIdx++];
+          } else {
+            img.style.opacity = "0.35";
+          }
+        };
         const span = document.createElement("span");
         span.textContent = isTaken ? `${item.label} (Taken)` : item.label;
         btn.appendChild(img);
