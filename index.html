@@ -2946,13 +2946,50 @@
     body.player-eliminated #rulesBtn,
     body.player-eliminated #settingsSkullBtn,
     body.player-eliminated #settingsMenu,
+    body.player-eliminated #settingsMenu *,
     body.player-eliminated #rulesBackdrop,
+    body.player-eliminated #rulesBackdrop *,
     body.player-eliminated #finalScoresBackdrop,
+    body.player-eliminated #finalScoresBackdrop *,
     body.player-eliminated #winnerBackdrop,
+    body.player-eliminated #winnerBackdrop *,
     body.player-eliminated #winnerRematchBtn,
-    body.player-eliminated #backToLobbyBtn {
+    body.player-eliminated #backToLobbyBtn,
+    body.player-eliminated #gameHeader,
+    body.player-eliminated #gameHeader *,
+    body.player-eliminated .crown-gm-wrap,
+    body.player-eliminated .crown-gm-wrap *,
+    body.player-eliminated #gmPickerBackdrop,
+    body.player-eliminated #gmPickerBackdrop *,
+    body.player-eliminated #addClueBackdrop,
+    body.player-eliminated #addClueBackdrop * {
       pointer-events: auto !important;
       opacity: 1;
+    }
+
+    body.winner-screen-active,
+    body.winner-screen-active #gameContainer {
+      filter: grayscale(70%) brightness(0.78);
+    }
+
+    body.winner-screen-active #gameHeader,
+    body.winner-screen-active #gameHeader *,
+    body.winner-screen-active #settingsMenu,
+    body.winner-screen-active #settingsMenu *,
+    body.winner-screen-active .crown-gm-wrap,
+    body.winner-screen-active .crown-gm-wrap *,
+    body.winner-screen-active #gmPickerBackdrop,
+    body.winner-screen-active #gmPickerBackdrop *,
+    body.winner-screen-active #rulesBackdrop,
+    body.winner-screen-active #rulesBackdrop *,
+    body.winner-screen-active #addClueBackdrop,
+    body.winner-screen-active #addClueBackdrop *,
+    body.winner-screen-active #finalScoresBackdrop,
+    body.winner-screen-active #finalScoresBackdrop *,
+    body.winner-screen-active #winnerBackdrop,
+    body.winner-screen-active #winnerBackdrop * {
+      filter: none !important;
+      pointer-events: auto !important;
     }
     .survival-timer-pill {
       display: inline-flex;
@@ -2980,11 +3017,9 @@
 
 
     /* Full-color Winner dialog while keeping the underlying screen muted */
-    body.winner-screen-active {
-      filter: grayscale(70%) brightness(0.78);
-    }
-    body.winner-screen-active #winnerBackdrop {
-      filter: none;
+    body.winner-screen-active #gameHeader {
+      position: relative;
+      z-index: 1400;
     }
     .winner-modal {
       position: relative;
