@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -5383,6 +5384,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         correctTs: null,
         wrongTs: null,
         responses: null,
+        groupDraw: null,
         votePhase: null,
         liveDraw: null,
         freeResponseForced: false,
@@ -6372,17 +6374,18 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       // Sync Draw Live stage, countdown, guess-lock, and early-end check
       syncDrawLiveUI(state);
 
-      // Sync GM-triggered 60s Group Draw dialog for players
+      // Sync GM-triggered 60s Group Draw dialog for players (only once per roundId)
       const gd = state && state.groupDraw ? state.groupDraw : null;
       const gdActive = !!(gd && gd.active && Date.now() < (gd.endsAt || 0));
-      if (!isGameMaster && gdActive && drawBackdrop && drawBackdrop.classList.contains("hidden")) {
+      const alreadySubmittedGroupDraw = !!(gd && gd.roundId && submittedGroupDrawRoundId === gd.roundId);
+      if (!isGameMaster && gdActive && !alreadySubmittedGroupDraw && drawBackdrop && drawBackdrop.classList.contains("hidden")) {
         drawStrokes = [];
         redrawCanvas();
         if (drawStatus) drawStatus.textContent = "60s group drawing round! Submit your artwork before time runs out.";
         if (submitArtworkBtn) submitArtworkBtn.disabled = false;
         drawBackdrop.classList.remove("hidden");
         lockPageScrollForDraw();
-      } else if (!isGameMaster && !gdActive && drawBackdrop && !drawBackdrop.classList.contains("hidden")) {
+      } else if (!isGameMaster && (!gdActive || alreadySubmittedGroupDraw) && drawBackdrop && !drawBackdrop.classList.contains("hidden")) {
         const ldNow = state && state.liveDraw ? state.liveDraw : null;
         const myKeyNow = playerName ? sanitizeKey(playerName) : "";
         const isLiveDrawerNow = !!(ldNow && ldNow.active && ldNow.drawerKey === myKeyNow);
@@ -7438,6 +7441,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       const openedAt = Date.now();
       const existingBallots = (currentState && currentState.votePhase && currentState.votePhase.ballots) || null;
       const updates = {
+        "groupDraw/active": false,
         votePhase: {
           open: true,
           awarded: false,
@@ -7754,6 +7758,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
     let drawSize = 4;
     let isEraser = false;
     let savedScrollY = 0;
+    let submittedGroupDrawRoundId = null;
 
     function lockPageScrollForDraw() {
       savedScrollY = window.scrollY || window.pageYOffset || 0;
@@ -7959,6 +7964,10 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
             await update(gameSubRef("liveDraw"), { strokes: drawStrokes, submittedAt: Date.now() });
           }
 
+          const gdCur = currentState && currentState.groupDraw ? currentState.groupDraw : null;
+          if (gdCur && gdCur.roundId) {
+            submittedGroupDrawRoundId = gdCur.roundId;
+          }
           drawStrokes = [];
           if (drawCaptionInput) drawCaptionInput.value = "";
           redrawCanvas();
@@ -7966,6 +7975,11 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
           drawBackdrop.classList.add("hidden");
           unlockPageScrollAfterDraw();
           freeResponseStatusEl.textContent = "Artwork sent!";
+          const vpCur = currentState && currentState.votePhase ? currentState.votePhase : null;
+          if (vpCur && vpCur.open && voteBackdrop) {
+            renderVoteModal(currentState);
+            voteBackdrop.classList.remove("hidden");
+          }
         } catch (err) {
           drawStatus.style.color = "#fca5a5";
           drawStatus.textContent = "Error sending artwork: " + err.message;
