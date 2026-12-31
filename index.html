@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -809,6 +810,66 @@
     .card-challenge-tab:active:not(:disabled)::after {
       opacity: 1;
       transform: translateX(-50%) translateY(0);
+    }
+
+    .card-peek-btn {
+      position: absolute;
+      bottom: -18px;
+      right: 20px;
+      z-index: 16;
+      border: 1.5px solid #e5c16c;
+      background: linear-gradient(180deg, #1b3152 0%, #0d1b30 100%);
+      color: #fde6b1;
+      border-radius: 999px;
+      padding: 5px 13px;
+      height: 34px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .card-peek-btn:active {
+      transform: scale(0.95);
+    }
+
+    .card-peek-btn.is-open {
+      background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%);
+      color: #fffbeb;
+      border-color: #fef08a;
+    }
+
+    .peek-popover {
+      position: absolute;
+      bottom: 24px;
+      right: 16px;
+      max-width: min(320px, calc(100% - 32px));
+      z-index: 30;
+      background: linear-gradient(160deg, rgba(15, 32, 56, 0.99), rgba(10, 21, 38, 0.99));
+      border: 1.5px solid #f59e0b;
+      border-radius: 12px;
+      padding: 10px 12px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.75);
+      color: #fef3c7;
+      font-size: 0.9rem;
+      line-height: 1.4;
+    }
+
+    .peek-popover__label {
+      display: block;
+      font-size: 0.68rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: #fbbf24;
+      margin-bottom: 4px;
     }
 
     .card-challenge-tab:disabled {
@@ -3192,6 +3253,11 @@
         </div>
       </div>
       <button id="challengeBtn" type="button" class="card-challenge-tab" title="Challenge!" aria-label="Challenge">🥊</button>
+      <div id="peekPopover" class="peek-popover hidden" role="dialog" aria-label="GM Peek Answer">
+        <span class="peek-popover__label">GM Peek (Tap button to hide)</span>
+        <div id="peekPopoverText"></div>
+      </div>
+      <button id="peekBtn" type="button" class="card-peek-btn hidden" title="Peek at answer" aria-expanded="false" aria-controls="peekPopover">👁️ Peek</button>
       <div id="cardOvalFrBox" class="card-oval-fr hidden">
         <input id="freeResponseInput" class="fr-input" type="text" maxlength="200" placeholder="Type your response..." />
         <button id="submitResponseBtn" type="button" class="fr-submit-btn" title="Send response" aria-label="Send response">
@@ -5002,32 +5068,50 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
     });
 
 
-    // Clicking the GM Peek box toggles blur on/off and alerts players when peeking
-    answerBoxEl.addEventListener("click", () => {
-      if (!isGameMaster || !answerBoxEl.classList.contains("gm-peek")) return;
-      gmPeekUnobscured = !gmPeekUnobscured;
-      answerBoxEl.classList.toggle("obscured", !gmPeekUnobscured);
-      answerLabelEl.textContent = gmPeekUnobscured
-        ? "GM Peek — Tap to Hide"
-        : "GM Peek — Tap to Unobscure";
+    const peekBtnEl = document.getElementById("peekBtn");
+    const peekPopoverEl = document.getElementById("peekPopover");
+    const peekPopoverTextEl = document.getElementById("peekPopoverText");
 
-      if (gmPeekUnobscured && currentState && currentState.cardIndex >= 0) {
-        const peekId = `${currentState.cardIndex}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-        const gmKey = playerName ? sanitizeKey(playerName) : (currentState.currentGM || "_gm");
-        update(liveRef, {
-          lastPeek: {
-            id: peekId,
-            by: playerName || "Game Master",
-            cardIndex: currentState.cardIndex,
-            at: Date.now()
-          },
-          [`peekLockedOutGM/${gmKey}`]: true,
-          updatedAt: Date.now()
-        }).catch(err => {
-          showStatus("Firebase write error: " + err.message);
-        });
+    function closePeekPopover() {
+      gmPeekUnobscured = false;
+      if (peekPopoverEl) peekPopoverEl.classList.add("hidden");
+      if (peekBtnEl) {
+        peekBtnEl.classList.remove("is-open");
+        peekBtnEl.setAttribute("aria-expanded", "false");
       }
-    });
+    }
+
+    if (peekBtnEl) {
+      peekBtnEl.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (!isGameMaster || !currentState || currentState.cardIndex < 0) return;
+        const card = allCards[currentState.cardIndex];
+        if (!card || !card.answer || cardUsesFreeResponse(card)) return;
+
+        gmPeekUnobscured = !gmPeekUnobscured;
+        if (peekPopoverTextEl) peekPopoverTextEl.textContent = card.answer;
+        if (peekPopoverEl) peekPopoverEl.classList.toggle("hidden", !gmPeekUnobscured);
+        peekBtnEl.classList.toggle("is-open", gmPeekUnobscured);
+        peekBtnEl.setAttribute("aria-expanded", gmPeekUnobscured ? "true" : "false");
+
+        if (gmPeekUnobscured && liveRef) {
+          const peekId = `${currentState.cardIndex}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+          const gmKey = playerName ? sanitizeKey(playerName) : (currentState.currentGM || "_gm");
+          update(liveRef, {
+            lastPeek: {
+              id: peekId,
+              by: playerName || "Game Master",
+              cardIndex: currentState.cardIndex,
+              at: Date.now()
+            },
+            [`peekLockedOutGM/${gmKey}`]: true,
+            updatedAt: Date.now()
+          }).catch(err => {
+            showStatus("Firebase write error: " + err.message);
+          });
+        }
+      });
+    }
 
     // CSV Parser (handles commas & quotes inside cells)
     function parseCSV(text) {
@@ -6325,6 +6409,8 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         applyCardModeUI(null);
         answerBoxEl.classList.remove("visible", "gm-peek", "obscured");
         answerTextEl.textContent = "";
+        closePeekPopover();
+        if (peekBtnEl) peekBtnEl.classList.add("hidden");
         if (isGameMaster) revealBtn.disabled = true;
         buzzBtn.disabled = true;
         buzzBtn.title = "Buzz In!";
@@ -6371,13 +6457,23 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
 
         // Reset GM Peek & clear local input whenever a new card is drawn
         if (state.cardIndex !== lastCardIndexForPeek) {
-          gmPeekUnobscured = false;
+          closePeekPopover();
           freeResponseInput.value = "";
           freeResponseStatusEl.textContent = "";
           lastCardIndexForPeek = state.cardIndex;
         }
 
-        // Answer Box: Revealed to everyone OR obscured GM Peek (hidden on unrevealed Draw Live rounds)
+        const canShowPeekBtn = !!(isGameMaster && card.answer && !isDrawLiveRound && !state.revealed && !cardUsesFreeResponse(card));
+        if (peekBtnEl) {
+          peekBtnEl.classList.toggle("hidden", !canShowPeekBtn);
+        }
+        if (!canShowPeekBtn) {
+          closePeekPopover();
+        } else if (gmPeekUnobscured && peekPopoverTextEl) {
+          peekPopoverTextEl.textContent = card.answer;
+        }
+
+        // Answer Box: Revealed to everyone (GM Peek uses the bottom-right popover button)
         if (state.revealed && card.answer) {
           answerTextEl.textContent = card.answer;
           answerLabelEl.textContent = "Answer";
@@ -6387,15 +6483,6 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
             revealBtn.textContent = "Hide Answer";
             revealBtn.disabled = false;
           }
-        } else if (isGameMaster && card.answer && !isDrawLiveRound) {
-          answerTextEl.textContent = card.answer;
-          answerLabelEl.textContent = gmPeekUnobscured
-            ? "GM Peek — Tap to Hide"
-            : "GM Peek — Tap to Unobscure";
-          answerBoxEl.classList.add("visible", "gm-peek");
-          answerBoxEl.classList.toggle("obscured", !gmPeekUnobscured);
-          revealBtn.textContent = "Reveal Answer";
-          revealBtn.disabled = false;
         } else {
           answerBoxEl.classList.remove("visible", "gm-peek", "obscured");
           answerTextEl.textContent = "";
