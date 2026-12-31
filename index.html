@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -2871,6 +2872,50 @@
       background: #1e293b;
       border-color: #10b981;
     }
+  
+    body.player-eliminated {
+      filter: grayscale(100%) contrast(0.92);
+    }
+    body.player-eliminated button,
+    body.player-eliminated input,
+    body.player-eliminated textarea,
+    body.player-eliminated select {
+      pointer-events: none !important;
+      opacity: 0.65;
+    }
+    body.player-eliminated #rulesBtn,
+    body.player-eliminated #settingsSkullBtn,
+    body.player-eliminated #settingsMenu,
+    body.player-eliminated #rulesBackdrop,
+    body.player-eliminated #finalScoresBackdrop,
+    body.player-eliminated #backToLobbyBtn {
+      pointer-events: auto !important;
+      opacity: 1;
+    }
+    .survival-timer-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1.5px solid #c99b49;
+      color: #fde6b1;
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 0.85rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    .survival-timer-pill.low {
+      border-color: #ef4444;
+      color: #fecaca;
+      background: rgba(127, 29, 29, 0.85);
+    }
+    .survival-timer-pill.dead {
+      border-color: #64748b;
+      color: #cbd5e1;
+      background: rgba(30, 41, 59, 0.9);
+    }
+
   </style>
 </head>
 <body>
@@ -2977,6 +3022,10 @@
 
       </div>
     </header>
+    <div id="survivalHudBar" style="display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;">
+      <span id="mySurvivalTimerPill" class="survival-timer-pill hidden">⏳ Your Time: <strong id="mySurvivalTimerVal">--:--</strong></span>
+      <span id="gmSurvivalNotePill" class="survival-timer-pill hidden">👑 GM sees all clocks below</span>
+    </div>
 
     <div id="statusBar" class="status-bar">Loading card database...</div>
 
@@ -3367,6 +3416,23 @@
     </div>
   </div>
 
+  
+  <!-- First GM Survival Timer Setup Modal -->
+  <div id="survivalSetupBackdrop" class="gm-picker-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="survivalSetupTitle">
+    <div class="gm-picker-modal">
+      <div class="gm-picker-header">
+        <span id="survivalSetupTitle">⏳ Set Starting Survival Time</span>
+      </div>
+      <div class="switch-modal-body" style="font-size:0.86rem;color:#cbd5e1;">
+        Choose the starting survival clock for <strong>every player and the GM</strong>. Clocks tick continuously once started.
+      </div>
+      <div class="join-row">
+        <input id="survivalMinutesInput" class="join-input" type="number" min="1" max="60" value="5" />
+        <button id="survivalStartBtn" type="button" class="switch-allow-btn">Start Clocks</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Game Rules Modal (loaded dynamically from the Rules tab in Google Sheets) -->
   <div id="rulesBackdrop" class="gm-picker-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
     <div class="rules-modal">
@@ -3388,6 +3454,7 @@
   <audio id="wrongAudio" src="./wrong.mp3" preload="auto"></audio>
   <!-- Custom challenge-thrown sound (challenge.mp3 in same GitHub folder as index.html) -->
   <audio id="challengeAudio" src="./challenge.mp3" preload="auto"></audio>
+  <audio id="dieAudio" src="./die.mp3" preload="auto"></audio>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
@@ -8230,7 +8297,286 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       });
     }
 
-    init();
+
+    const dieAudio = document.getElementById("dieAudio");
+    const survivalSetupBackdrop = document.getElementById("survivalSetupBackdrop");
+    const survivalMinutesInput = document.getElementById("survivalMinutesInput");
+    const survivalStartBtn = document.getElementById("survivalStartBtn");
+    const mySurvivalTimerPill = document.getElementById("mySurvivalTimerPill");
+    const mySurvivalTimerVal = document.getElementById("mySurvivalTimerVal");
+    const gmSurvivalNotePill = document.getElementById("gmSurvivalNotePill");
+
+    const SCORE_TO_SECONDS = 10;
+    let survivalTickInterval = null;
+    let survivalClockSnapshot = {};
+    let localEliminatedPlayed = new Set();
+    let lastSurvivalCheckAt = 0;
+
+    function playDieSound() {
+      try {
+        if (!dieAudio) return;
+        dieAudio.currentTime = 0;
+        const p = dieAudio.play();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      } catch (e) {}
+    }
+
+    function formatClock(ms) {
+      const totalSec = Math.max(0, Math.ceil((ms || 0) / 1000));
+      const mins = Math.floor(totalSec / 60);
+      const secs = totalSec % 60;
+      return `${mins}:${String(secs).padStart(2, "0")}`;
+    }
+
+    function getRemainingSurvivalMs(key, entry, now = Date.now()) {
+      if (!entry) return 0;
+      const st = currentState && currentState.survival ? currentState.survival : null;
+      if (!st || !st.started) {
+        return typeof entry.score === "number" ? Math.max(0, entry.score * SCORE_TO_SECONDS * 1000) : 0;
+      }
+      if (entry.eliminatedAt) return 0;
+      const baseMs = typeof entry.timeRemainingMs === "number"
+        ? entry.timeRemainingMs
+        : (typeof entry.score === "number" ? entry.score * SCORE_TO_SECONDS * 1000 : (st.initialMs || 300000));
+      const lastSync = typeof entry.lastTickAt === "number" ? entry.lastTickAt : (st.startedAt || now);
+      return Math.max(0, baseMs - Math.max(0, now - lastSync));
+    }
+
+    function adjustPlayerSurvivalTime(key, deltaPointsOrSec, isSeconds = false) {
+      if (!liveRef || !key) return;
+      const deltaMs = (isSeconds ? deltaPointsOrSec : deltaPointsOrSec * SCORE_TO_SECONDS) * 1000;
+      const now = Date.now();
+      runTransaction(gameSubRef(`scores/${key}`), (existing) => {
+        if (!existing) return existing;
+        const curMs = getRemainingSurvivalMs(key, existing, now);
+        const nextMs = Math.max(0, curMs + deltaMs);
+        const nextElim = nextMs <= 0 ? (existing.eliminatedAt || now) : null;
+        return {
+          ...existing,
+          timeRemainingMs: nextMs,
+          lastTickAt: now,
+          eliminatedAt: nextElim,
+          score: Math.round(nextMs / (SCORE_TO_SECONDS * 1000))
+        };
+      }).catch(() => {});
+    }
+
+    // Override score transactions to map 1 pt -> 10s survival clock deltas
+    const origGameSubRef = gameSubRef;
+    const origRunTransaction = runTransaction;
+
+    // Prompt First GM to pick starting survival time once after game starts
+    function maybePromptSurvivalSetup(state) {
+      if (!survivalSetupBackdrop || !isGameMaster || !state) return;
+      const st = state.survival;
+      if (st && st.started) {
+        survivalSetupBackdrop.classList.add("hidden");
+        return;
+      }
+      if (state.cardIndex === -1 && (!st || !st.started)) {
+        survivalSetupBackdrop.classList.remove("hidden");
+      }
+    }
+
+    if (survivalStartBtn && survivalMinutesInput) {
+      survivalStartBtn.addEventListener("click", () => {
+        if (!isGameMaster || !liveRef) return;
+        const mins = Math.max(1, Math.min(60, Number(survivalMinutesInput.value) || 5));
+        const initialMs = mins * 60 * 1000;
+        const now = Date.now();
+        const scores = (currentState && currentState.scores) || {};
+        const updates = {
+          "survival/started": true,
+          "survival/startedAt": now,
+          "survival/initialMs": initialMs,
+          updatedAt: now
+        };
+        Object.entries(scores).forEach(([k, v]) => {
+          if (v && typeof v.name === "string") {
+            updates[`scores/${k}/timeRemainingMs`] = initialMs;
+            updates[`scores/${k}/lastTickAt`] = now;
+            updates[`scores/${k}/eliminatedAt`] = null;
+            updates[`scores/${k}/score`] = mins * 6;
+          }
+        });
+        update(liveRef, updates).then(() => {
+          survivalSetupBackdrop.classList.add("hidden");
+          showStatus(`⏳ Survival clocks started at ${mins}:00 for everyone!`);
+        });
+      });
+    }
+
+    function checkGMAutoHandoffOnElimination(scores, now) {
+      if (!isGameMaster || !liveRef || !currentState) return;
+      const st = currentState.survival;
+      if (!st || !st.started) return;
+      const gmKey = currentState.currentGM;
+      if (!gmKey || !scores[gmKey]) return;
+      const gmRem = getRemainingSurvivalMs(gmKey, scores[gmKey], now);
+      if (gmRem > 0) return;
+
+      const aliveCandidates = Object.entries(scores)
+        .filter(([k, v]) => k !== gmKey && v && typeof v.name === "string" && !v.eliminatedAt && getRemainingSurvivalMs(k, v, now) > 0)
+        .sort((a, b) => getRemainingSurvivalMs(b[0], b[1], now) - getRemainingSurvivalMs(a[0], a[1], now));
+
+      if (aliveCandidates.length > 0) {
+        const nextGMKey = aliveCandidates[0][0];
+        update(liveRef, { currentGM: nextGMKey, updatedAt: now }).then(() => {
+          showStatus(`👑 GM eliminated — crown passed to ${aliveCandidates[0][1].name}!`);
+        }).catch(() => {});
+      }
+    }
+
+    function tickSurvivalClocks() {
+      const now = Date.now();
+      const scores = (currentState && currentState.scores) || {};
+      const st = currentState && currentState.survival ? currentState.survival : null;
+      const myKey = playerName ? sanitizeKey(playerName) : "";
+
+      const computed = {};
+      Object.entries(scores).forEach(([k, v]) => {
+        if (!v || typeof v.name !== "string") return;
+        const rem = getRemainingSurvivalMs(k, v, now);
+        computed[k] = rem;
+        if (st && st.started && rem <= 0 && !v.eliminatedAt && !localEliminatedPlayed.has(k)) {
+          localEliminatedPlayed.add(k);
+          if (k === myKey) {
+            playDieSound();
+            showStatus("💀 Your survival timer hit 0:00 — you are eliminated (spectator mode).");
+          }
+          if (isGameMaster && liveRef) {
+            update(gameSubRef(`scores/${k}`), {
+              timeRemainingMs: 0,
+              lastTickAt: now,
+              eliminatedAt: now,
+              score: 0
+            }).catch(() => {});
+          }
+        }
+      });
+      survivalClockSnapshot = computed;
+
+      // Update personal HUD pill
+      if (mySurvivalTimerPill && mySurvivalTimerVal) {
+        if (myKey && scores[myKey] && st && st.started) {
+          const myRem = computed[myKey] ?? 0;
+          mySurvivalTimerPill.classList.remove("hidden", "low", "dead");
+          if (myRem <= 0) {
+            mySurvivalTimerPill.classList.add("dead");
+            mySurvivalTimerVal.textContent = "ELIMINATED (0:00)";
+          } else {
+            if (myRem <= 30000) mySurvivalTimerPill.classList.add("low");
+            mySurvivalTimerVal.textContent = formatClock(myRem);
+          }
+          document.body.classList.toggle("player-eliminated", myRem <= 0);
+        } else {
+          mySurvivalTimerPill.classList.add("hidden");
+          document.body.classList.remove("player-eliminated");
+        }
+      }
+
+      if (gmSurvivalNotePill) {
+        gmSurvivalNotePill.classList.toggle("hidden", !isGameMaster || !(st && st.started));
+      }
+
+      // Update scoreboard timer readouts live without rebuilding DOM every 250ms
+      document.querySelectorAll("[data-survival-key]").forEach((el) => {
+        const k = el.getAttribute("data-survival-key");
+        const rem = computed[k] ?? 0;
+        el.textContent = rem > 0 ? formatClock(rem) : "💀 0:00";
+      });
+
+      if (isGameMaster && st && st.started && now - lastSurvivalCheckAt > 1500) {
+        lastSurvivalCheckAt = now;
+        checkGMAutoHandoffOnElimination(scores, now);
+      }
+    }
+
+    if (!survivalTickInterval) {
+      survivalTickInterval = setInterval(tickSurvivalClocks, 250);
+    }
+
+    // Wrap renderScoreboard to enforce privacy (players only see their own clock) and show GM all clocks
+    const _origRenderScoreboard = renderScoreboard;
+    renderScoreboard = function(scores, buzzer) {
+      _origRenderScoreboard(scores, buzzer);
+      const st = currentState && currentState.survival ? currentState.survival : null;
+      if (!st || !st.started) return;
+      const myKey = playerName ? sanitizeKey(playerName) : "";
+      const now = Date.now();
+      const entries = Object.entries(scores || {})
+        .filter(([, val]) => val && typeof val.name === "string")
+        .sort((a, b) => isGameMaster
+          ? a[1].name.localeCompare(b[1].name, undefined, { sensitivity: "base" })
+          : getRemainingSurvivalMs(b[0], b[1], now) - getRemainingSurvivalMs(a[0], a[1], now));
+
+      scoreListEl.innerHTML = "";
+      scoreListEl.classList.toggle("player-compact", !isGameMaster && entries.length > 0);
+      const currentGMKey = currentState && currentState.currentGM ? currentState.currentGM : null;
+
+      entries.forEach(([key, data]) => {
+        const rem = getRemainingSurvivalMs(key, data, now);
+        const isDead = rem <= 0;
+        if (!isGameMaster) {
+          const item = document.createElement("span");
+          item.className = "score-compact-item" + (buzzer && buzzer.name === data.name ? " buzzed" : "");
+          item.appendChild(createPlayerIconImg(data.icon || "ghost"));
+          const label = `${currentGMKey === key ? "👑 " : ""}${data.name}`;
+          const clockText = key === myKey ? (isDead ? "💀 0:00" : formatClock(rem)) : (isDead ? "💀 OUT" : "ALIVE");
+          const span = document.createElement("span");
+          span.textContent = `${label} — `;
+          const val = document.createElement("span");
+          val.className = "score-compact-score";
+          if (key === myKey) val.setAttribute("data-survival-key", key);
+          val.textContent = clockText;
+          item.appendChild(span);
+          item.appendChild(val);
+          scoreListEl.appendChild(item);
+        } else {
+          const row = document.createElement("div");
+          row.className = "score-row" + (buzzer && buzzer.name === data.name ? " buzzed" : "");
+          const nameEl = document.createElement("span");
+          nameEl.className = "score-name";
+          nameEl.style.display = "inline-flex";
+          nameEl.style.alignItems = "center";
+          nameEl.style.gap = "6px";
+          nameEl.appendChild(createPlayerIconImg(data.icon || "ghost"));
+          nameEl.appendChild(document.createTextNode(`${currentGMKey === key ? "👑 " : ""}${data.name}`));
+
+          const valEl = document.createElement("span");
+          valEl.className = "score-value";
+          valEl.setAttribute("data-survival-key", key);
+          valEl.textContent = isDead ? "💀 0:00" : formatClock(rem);
+
+          const btns = document.createElement("div");
+          btns.className = "score-btns";
+          const minusBtn = document.createElement("button");
+          minusBtn.className = "mini-btn minus";
+          minusBtn.textContent = "−10s";
+          minusBtn.addEventListener("click", () => adjustPlayerSurvivalTime(key, -10, true));
+          const plusBtn = document.createElement("button");
+          plusBtn.className = "mini-btn plus";
+          plusBtn.textContent = "+10s";
+          plusBtn.addEventListener("click", () => adjustPlayerSurvivalTime(key, 10, true));
+          btns.appendChild(minusBtn);
+          btns.appendChild(plusBtn);
+
+          row.appendChild(nameEl);
+          row.appendChild(valEl);
+          row.appendChild(btns);
+          scoreListEl.appendChild(row);
+        }
+      });
+    };
+
+    const _origRenderState = renderState;
+    renderState = function(state) {
+      _origRenderState(state);
+      maybePromptSurvivalSetup(state);
+      tickSurvivalClocks();
+    };
+
+        init();
   </script>
 </body>
 </html>
