@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -3536,7 +3535,7 @@
       <button id="winnerCloseBtn" class="rules-modal-close" aria-label="Close">×</button>
       <div id="winnerBody" class="switch-modal-body" style="font-size:1.3rem;font-weight:900;color:#fef08a;padding:12px 0;">Winner!</div>
       <div class="switch-modal-actions">
-        <button id="rematchBtn" type="button" onclick="rematchGame()">Reincarnate</button>
+        <button id="winnerRematchBtn" type="button" class="winner-rematch-btn">Reincarnate</button>
         <button id="winnerGloatBtn" type="button" class="winner-gloat-btn">Gloat</button>
       </div>
     </div>
@@ -8906,6 +8905,10 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       _origRenderState(state);
       maybePromptSurvivalSetup(state);
       tickSurvivalClocks();
+    };
+
+    window.rematchGame = () => {
+      if (winnerRematchBtn) winnerRematchBtn.click();
     };
 
         init();
