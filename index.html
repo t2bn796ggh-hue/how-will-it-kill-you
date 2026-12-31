@@ -3024,7 +3024,7 @@
     </header>
     <div id="survivalHudBar" style="display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;">
       <span id="mySurvivalTimerPill" class="survival-timer-pill hidden">⏳ Your Time: <strong id="mySurvivalTimerVal">--:--</strong></span>
-      <span id="gmSurvivalNotePill" class="survival-timer-pill hidden">👑 GM sees all clocks below</span>
+      <button id="pauseSurvivalTimersBtn" type="button" class="survival-timer-pill hidden" style="cursor:pointer;">⏸ Pause Timers</button>
     </div>
 
     <div id="statusBar" class="status-bar">Loading card database...</div>
@@ -3433,6 +3433,19 @@
     </div>
   </div>
 
+  
+  <!-- Winner Dialog Modal -->
+  <div id="winnerBackdrop" class="gm-picker-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="winnerTitle">
+    <div class="rules-modal" style="max-width:420px;text-align:center;">
+      <span id="winnerTitle" class="rules-modal-header">🏆 WINNER</span>
+      <button id="winnerCloseBtn" class="rules-modal-close" aria-label="Close">×</button>
+      <div id="winnerBody" class="switch-modal-body" style="font-size:1.25rem;font-weight:900;color:#fde68a;padding:12px 0;">Winner</div>
+      <div class="switch-modal-actions">
+        <button id="winnerDismissBtn" type="button" class="switch-allow-btn">Continue</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Game Rules Modal (loaded dynamically from the Rules tab in Google Sheets) -->
   <div id="rulesBackdrop" class="gm-picker-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
     <div class="rules-modal">
@@ -3455,6 +3468,8 @@
   <!-- Custom challenge-thrown sound (challenge.mp3 in same GitHub folder as index.html) -->
   <audio id="challengeAudio" src="./challenge.mp3" preload="auto"></audio>
   <audio id="dieAudio" src="./die.mp3" preload="auto"></audio>
+  <audio id="clickingClockAudio" src="./clicking_clock.mp3" preload="auto"></audio>
+  <audio id="winnerAudio" src="./winner.mp3" preload="auto"></audio>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
@@ -8299,18 +8314,51 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
 
 
     const dieAudio = document.getElementById("dieAudio");
+    const clickingClockAudio = document.getElementById("clickingClockAudio");
+    const winnerAudio = document.getElementById("winnerAudio");
     const survivalSetupBackdrop = document.getElementById("survivalSetupBackdrop");
     const survivalMinutesInput = document.getElementById("survivalMinutesInput");
     const survivalStartBtn = document.getElementById("survivalStartBtn");
     const mySurvivalTimerPill = document.getElementById("mySurvivalTimerPill");
     const mySurvivalTimerVal = document.getElementById("mySurvivalTimerVal");
-    const gmSurvivalNotePill = document.getElementById("gmSurvivalNotePill");
+    const pauseSurvivalTimersBtn = document.getElementById("pauseSurvivalTimersBtn");
+    const winnerBackdrop = document.getElementById("winnerBackdrop");
+    const winnerBody = document.getElementById("winnerBody");
+    const winnerCloseBtn = document.getElementById("winnerCloseBtn");
+    const winnerDismissBtn = document.getElementById("winnerDismissBtn");
 
     const SCORE_TO_SECONDS = 10;
     let survivalTickInterval = null;
     let survivalClockSnapshot = {};
     let localEliminatedPlayed = new Set();
     let lastSurvivalCheckAt = 0;
+    let lastClickSecondKey = "";
+    let winnerAnnouncedForGame = false;
+
+    function playClickingClockSound() {
+      try {
+        if (!clickingClockAudio) return;
+        clickingClockAudio.currentTime = 0;
+        const p = clickingClockAudio.play();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      } catch (e) {}
+    }
+
+    function playWinnerSound() {
+      try {
+        if (!winnerAudio) return;
+        winnerAudio.currentTime = 0;
+        const p = winnerAudio.play();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      } catch (e) {}
+    }
+
+    if (winnerCloseBtn && winnerBackdrop) {
+      winnerCloseBtn.addEventListener("click", () => winnerBackdrop.classList.add("hidden"));
+    }
+    if (winnerDismissBtn && winnerBackdrop) {
+      winnerDismissBtn.addEventListener("click", () => winnerBackdrop.classList.add("hidden"));
+    }
 
     function playDieSound() {
       try {
@@ -8338,8 +8386,42 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       const baseMs = typeof entry.timeRemainingMs === "number"
         ? entry.timeRemainingMs
         : (typeof entry.score === "number" ? entry.score * SCORE_TO_SECONDS * 1000 : (st.initialMs || 300000));
+      if (st.paused) return Math.max(0, baseMs);
       const lastSync = typeof entry.lastTickAt === "number" ? entry.lastTickAt : (st.startedAt || now);
       return Math.max(0, baseMs - Math.max(0, now - lastSync));
+    }
+
+    if (pauseSurvivalTimersBtn) {
+      pauseSurvivalTimersBtn.addEventListener("click", () => {
+        if (!isGameMaster || !liveRef || !currentState) return;
+        const st = currentState.survival || {};
+        if (!st.started) return;
+        const now = Date.now();
+        const nextPaused = !st.paused;
+        const scores = currentState.scores || {};
+        const updates = {
+          "survival/paused": nextPaused,
+          "survival/pausedAt": nextPaused ? now : null,
+          updatedAt: now
+        };
+        if (nextPaused) {
+          Object.entries(scores).forEach(([k, v]) => {
+            if (v && typeof v.name === "string") {
+              updates[`scores/${k}/timeRemainingMs`] = getRemainingSurvivalMs(k, v, now);
+              updates[`scores/${k}/lastTickAt`] = now;
+            }
+          });
+        } else {
+          Object.entries(scores).forEach(([k, v]) => {
+            if (v && typeof v.name === "string") {
+              updates[`scores/${k}/lastTickAt`] = now;
+            }
+          });
+        }
+        update(liveRef, updates).then(() => {
+          showStatus(nextPaused ? "⏸ All survival timers paused." : "▶ All survival timers resumed.");
+        }).catch(() => {});
+      });
     }
 
     function adjustPlayerSurvivalTime(key, deltaPointsOrSec, isSeconds = false) {
@@ -8475,8 +8557,24 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         }
       }
 
-      if (gmSurvivalNotePill) {
-        gmSurvivalNotePill.classList.toggle("hidden", !isGameMaster || !(st && st.started));
+      if (myKey && scores[myKey] && st && st.started && !st.paused) {
+        const myRem = computed[myKey] ?? 0;
+        const secLeft = Math.ceil(myRem / 1000);
+        if (myRem > 0 && secLeft <= 10) {
+          const clickKey = `${myKey}_${secLeft}`;
+          if (clickKey !== lastClickSecondKey) {
+            lastClickSecondKey = clickKey;
+            playClickingClockSound();
+          }
+        }
+      }
+
+      if (pauseSurvivalTimersBtn) {
+        const showPause = !!(isGameMaster && st && st.started);
+        pauseSurvivalTimersBtn.classList.toggle("hidden", !showPause);
+        if (showPause) {
+          pauseSurvivalTimersBtn.textContent = st.paused ? "▶ Resume Timers" : "⏸ Pause Timers";
+        }
       }
 
       // Update scoreboard timer readouts live without rebuilding DOM every 250ms
@@ -8485,6 +8583,24 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         const rem = computed[k] ?? 0;
         el.textContent = rem > 0 ? formatClock(rem) : "💀 0:00";
       });
+
+      if (st && st.started) {
+        const aliveEntries = Object.entries(scores)
+          .filter(([k, v]) => v && typeof v.name === "string" && (computed[k] ?? 0) > 0);
+        const totalEntries = Object.entries(scores)
+          .filter(([, v]) => v && typeof v.name === "string");
+        if (totalEntries.length >= 2 && aliveEntries.length === 1 && !winnerAnnouncedForGame) {
+          const [winKey, winData] = aliveEntries[0];
+          winnerAnnouncedForGame = true;
+          if (winnerBody && winnerBackdrop) {
+            winnerBody.textContent = `Winner — ${winData.name}`;
+            winnerBackdrop.classList.remove("hidden");
+          }
+          if (winKey === myKey) {
+            playWinnerSound();
+          }
+        }
+      }
 
       if (isGameMaster && st && st.started && now - lastSurvivalCheckAt > 1500) {
         lastSurvivalCheckAt = now;
