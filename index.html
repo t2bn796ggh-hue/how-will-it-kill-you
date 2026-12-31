@@ -6381,6 +6381,14 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       if (!isGameMaster && gdActive && !alreadySubmittedGroupDraw && drawBackdrop && drawBackdrop.classList.contains("hidden")) {
         drawStrokes = [];
         redrawCanvas();
+        const secretBox = document.getElementById("drawSecretClueBox");
+        const secretLabel = secretBox && secretBox.querySelector("strong");
+        const secretText = document.getElementById("drawSecretClueText");
+        if (gd && gd.prompt) {
+          if (secretLabel) secretLabel.textContent = "🎨 Draw Prompt";
+          if (secretText) secretText.textContent = gd.prompt;
+          if (secretBox) secretBox.classList.remove("hidden");
+        }
         if (drawStatus) drawStatus.textContent = "60s group drawing round! Submit your artwork before time runs out.";
         if (submitArtworkBtn) submitArtworkBtn.disabled = false;
         drawBackdrop.classList.remove("hidden");
@@ -7342,6 +7350,15 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       if (!voteBackdrop) return;
       const votePhase = state && state.votePhase ? state.votePhase : null;
       const responses = (state && state.responses) || {};
+      const activeDrawPrompt = (state && state.groupDraw && state.groupDraw.prompt)
+        || Object.values(responses).map(v => v && v.drawPrompt).find(Boolean)
+        || "";
+      const voteSubtitleEl = document.getElementById("voteSubtitle");
+      if (voteSubtitleEl) {
+        voteSubtitleEl.innerHTML = activeDrawPrompt
+          ? `Prompt: <strong style="color:#fde68a;">${activeDrawPrompt}</strong> — Pick the <strong>Best Answer</strong>. Votes lock once submitted.`
+          : `Pick the <strong>Best Answer</strong> (+1 pt pool; ties split evenly). Votes lock once submitted.`;
+      }
       const entries = Object.entries(responses)
         .filter(([, v]) => v && (typeof v.text === "string" || typeof v.imageData === "string"))
         .sort((a, b) => (a[1].ts || 0) - (b[1].ts || 0));
@@ -7897,6 +7914,10 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         const now = Date.now();
         const endsAt = now + TIMER_60_MS;
         const roundId = "grp_draw_" + now;
+        const answerPool = allCards.map(c => (c && c.answer ? c.answer.trim() : "")).filter(Boolean);
+        const promptText = answerPool.length > 0
+          ? answerPool[Math.floor(Math.random() * answerPool.length)]
+          : ((currentState && currentState.cardIndex >= 0 && allCards[currentState.cardIndex] && allCards[currentState.cardIndex].answer) || "Draw the clue!");
         update(liveRef, {
           timerEndAt: endsAt,
           timerPausedRemainingMs: 0,
@@ -7904,6 +7925,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
           groupDraw: {
             active: true,
             roundId,
+            prompt: promptText,
             startedAt: now,
             endsAt
           },
@@ -7911,11 +7933,17 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         }).then(() => {
           drawStrokes = [];
           redrawCanvas();
+          const secretBox = document.getElementById("drawSecretClueBox");
+          const secretLabel = secretBox && secretBox.querySelector("strong");
+          const secretText = document.getElementById("drawSecretClueText");
+          if (secretLabel) secretLabel.textContent = "🎨 Draw Prompt";
+          if (secretText) secretText.textContent = promptText;
+          if (secretBox) secretBox.classList.remove("hidden");
           if (drawStatus) drawStatus.textContent = "60s group drawing round! Submit your artwork before time runs out.";
           if (submitArtworkBtn) submitArtworkBtn.disabled = false;
           drawBackdrop.classList.remove("hidden");
           lockPageScrollForDraw();
-          showStatus("🎨 60s Draw dialog opened for you and all players!");
+          showStatus(`🎨 60s Draw opened — Prompt: ${promptText}`);
         }).catch((err) => {
           showStatus("Error opening draw round: " + err.message);
         });
@@ -7952,9 +7980,11 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
 
           const ldNow = currentState && currentState.liveDraw ? currentState.liveDraw : null;
           const isLiveDrawerSubmit = !!(ldNow && ldNow.active && ldNow.drawerKey === key);
+          const gdPromptForSub = (currentState && currentState.groupDraw && currentState.groupDraw.prompt) || "";
           await set(gameSubRef(`responses/${key}`), {
             name: authorName,
             text: caption || (isLiveDrawerSubmit ? "Live Artwork" : ""),
+            drawPrompt: gdPromptForSub || null,
             imageData,
             isGM: isGameMaster,
             revealed: false,
