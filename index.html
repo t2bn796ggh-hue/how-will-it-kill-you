@@ -38,45 +38,6 @@
     .container {
       width: 100%;
       max-width: 540px;
-      display: flex;<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>💀 How Will It Kill You?</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%F0%9F%92%80%3C/text%3E%3C/svg%3E" />
-  <style>
-    :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --card-border: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #ef4444;
-      --accent-hover: #dc2626;
-      --secondary: #3b82f6;
-      --success: #10b981;
-      --warn: #f59e0b;
-      --badge: #334155;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: linear-gradient(rgba(15, 23, 42, 0.62), rgba(15, 23, 42, 0.78)), url("./graveyard-bg.jpg") no-repeat center center fixed;
-      background-size: cover;
-      color: var(--text);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 16px 16px 36px;
-    }
-
-    .container {
-      width: 100%;
-      max-width: 540px;
       display: flex;
       flex-direction: column;
       gap: 14px;
@@ -2955,6 +2916,69 @@
       background: rgba(30, 41, 59, 0.9);
     }
 
+
+    /* Full-color Winner dialog while keeping the underlying screen muted */
+    body.winner-screen-active {
+      filter: grayscale(70%) brightness(0.78);
+    }
+    body.winner-screen-active #winnerBackdrop {
+      filter: none;
+    }
+    .winner-modal {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      text-align: center;
+      background: linear-gradient(160deg, #1e1b4b 0%, #312e81 42%, #78350f 100%);
+      border: 3px solid #facc15;
+      border-radius: 18px;
+      padding: 32px 22px 22px;
+      box-shadow:
+        0 0 32px rgba(250, 204, 21, 0.55),
+        0 22px 54px rgba(0, 0, 0, 0.82);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .winner-modal-header {
+      position: absolute;
+      top: -19px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: linear-gradient(180deg, #facc15 0%, #d97706 100%);
+      color: #1e1b4b;
+      border: 2px solid #fef08a;
+      border-radius: 999px;
+      padding: 5px 24px;
+      font-size: 1.05rem;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+    }
+    .winner-rematch-btn {
+      flex: 1;
+      background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+      color: #ffffff;
+      border: 1.5px solid #86efac;
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-weight: 900;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+    .winner-gloat-btn {
+      flex: 1;
+      background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%);
+      color: #fffbeb;
+      border: 1.5px solid #fde68a;
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-weight: 900;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+
   </style>
 </head>
 <body>
@@ -3475,12 +3499,13 @@
   
   <!-- Winner Dialog Modal -->
   <div id="winnerBackdrop" class="gm-picker-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="winnerTitle">
-    <div class="rules-modal" style="max-width:420px;text-align:center;">
-      <span id="winnerTitle" class="rules-modal-header">🏆 WINNER</span>
+    <div class="winner-modal">
+      <span id="winnerTitle" class="winner-modal-header">Winner!</span>
       <button id="winnerCloseBtn" class="rules-modal-close" aria-label="Close">×</button>
-      <div id="winnerBody" class="switch-modal-body" style="font-size:1.25rem;font-weight:900;color:#fde68a;padding:12px 0;">Winner</div>
+      <div id="winnerBody" class="switch-modal-body" style="font-size:1.3rem;font-weight:900;color:#fef08a;padding:12px 0;">Winner!</div>
       <div class="switch-modal-actions">
-        <button id="winnerDismissBtn" type="button" class="switch-allow-btn">Continue</button>
+        <button id="winnerRematchBtn" type="button" class="winner-rematch-btn">Rematch</button>
+        <button id="winnerGloatBtn" type="button" class="winner-gloat-btn">Gloat</button>
       </div>
     </div>
   </div>
@@ -3509,6 +3534,7 @@
   <audio id="dieAudio" src="./die.mp3" preload="auto"></audio>
   <audio id="clickingClockAudio" src="./clicking_clock.mp3" preload="auto"></audio>
   <audio id="winnerAudio" src="./winner.mp3" preload="auto"></audio>
+  <audio id="gloatAudio" src="./gloat.mp3" preload="auto"></audio>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
@@ -8355,6 +8381,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
     const dieAudio = document.getElementById("dieAudio");
     const clickingClockAudio = document.getElementById("clickingClockAudio");
     const winnerAudio = document.getElementById("winnerAudio");
+    const gloatAudio = document.getElementById("gloatAudio");
     const survivalSetupBackdrop = document.getElementById("survivalSetupBackdrop");
     const survivalMinutesInput = document.getElementById("survivalMinutesInput");
     const survivalStartBtn = document.getElementById("survivalStartBtn");
@@ -8364,7 +8391,8 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
     const winnerBackdrop = document.getElementById("winnerBackdrop");
     const winnerBody = document.getElementById("winnerBody");
     const winnerCloseBtn = document.getElementById("winnerCloseBtn");
-    const winnerDismissBtn = document.getElementById("winnerDismissBtn");
+    const winnerRematchBtn = document.getElementById("winnerRematchBtn");
+    const winnerGloatBtn = document.getElementById("winnerGloatBtn");
 
     const SCORE_TO_SECONDS = 10;
     let survivalTickInterval = null;
@@ -8401,11 +8429,91 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       } catch (e) {}
     }
 
-    if (winnerCloseBtn && winnerBackdrop) {
-      winnerCloseBtn.addEventListener("click", () => winnerBackdrop.classList.add("hidden"));
+    function playGloatSound() {
+      try {
+        if (!gloatAudio) return;
+        gloatAudio.currentTime = 0;
+        const p = gloatAudio.play();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      } catch (e) {}
     }
-    if (winnerDismissBtn && winnerBackdrop) {
-      winnerDismissBtn.addEventListener("click", () => winnerBackdrop.classList.add("hidden"));
+
+    function closeWinnerModal() {
+      if (winnerBackdrop) winnerBackdrop.classList.add("hidden");
+      document.body.classList.remove("winner-screen-active");
+    }
+
+    if (winnerCloseBtn && winnerBackdrop) {
+      winnerCloseBtn.addEventListener("click", closeWinnerModal);
+    }
+    if (winnerGloatBtn) {
+      winnerGloatBtn.addEventListener("click", () => {
+        playGloatSound();
+        if (liveRef) {
+          const who = playerName || (isGameMaster ? "Game Master" : "Winner");
+          update(liveRef, { lastGloat: { by: who, ts: Date.now() }, updatedAt: Date.now() }).catch(() => {});
+        }
+      });
+    }
+    if (winnerRematchBtn) {
+      winnerRematchBtn.addEventListener("click", () => {
+        if (!liveRef || !currentState) return;
+        const scores = currentState.scores || {};
+        const playerKeys = Object.keys(scores).filter(k => scores[k] && typeof scores[k].name === "string");
+        if (playerKeys.length === 0) return;
+
+        const prevGM = currentState.currentGM || "";
+        const candidates = playerKeys.length > 1 ? playerKeys.filter(k => k !== prevGM) : playerKeys;
+        const newGMKey = candidates[Math.floor(Math.random() * candidates.length)];
+        const now = Date.now();
+        const st = currentState.survival || {};
+        const initialMs = st.initialMs || 300000;
+
+        const updates = {
+          status: "playing",
+          currentGM: newGMKey,
+          cardIndex: -1,
+          deck: "",
+          revealed: false,
+          referenceRevealed: false,
+          lastPeek: null,
+          buzzer: null,
+          selectedChoice: null,
+          eliminatedChoices: [],
+          lockedOutPlayers: null,
+          peekLockedOutGM: null,
+          responses: null,
+          votePhase: null,
+          liveDraw: null,
+          activeChallenge: null,
+          challengesUsed: null,
+          cardHistory: null,
+          historyCursor: -1,
+          timerEndAt: 0,
+          timerPausedRemainingMs: 0,
+          timerDurationMs: 0,
+          endGMBonusAwardedTo: null,
+          "survival/started": false,
+          "survival/paused": false,
+          "survival/pausedAt": null,
+          "survival/startedAt": null,
+          updatedAt: now
+        };
+        playerKeys.forEach((k) => {
+          updates[`scores/${k}/score`] = k === newGMKey ? 1 : 0;
+          updates[`scores/${k}/timeRemainingMs`] = initialMs;
+          updates[`scores/${k}/lastTickAt`] = now;
+          updates[`scores/${k}/eliminatedAt`] = null;
+        });
+
+        winnerAnnouncedForGame = false;
+        localEliminatedPlayed = new Set();
+        clickingClockStartedForKey = "";
+        closeWinnerModal();
+        update(liveRef, updates).then(() => {
+          showStatus(`🔄 Rematch! New GM: ${scores[newGMKey].name}`);
+        }).catch(() => {});
+      });
     }
 
     function playDieSound() {
@@ -8645,7 +8753,8 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
           const [winKey, winData] = aliveEntries[0];
           winnerAnnouncedForGame = true;
           if (winnerBody && winnerBackdrop) {
-            winnerBody.textContent = `Winner — ${winData.name}`;
+            winnerBody.textContent = `${winData.name}`;
+            document.body.classList.add("winner-screen-active");
             winnerBackdrop.classList.remove("hidden");
           }
           if (winKey === myKey) {
