@@ -6286,6 +6286,12 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         draftVotePicks = { 1: null, 2: null, 3: null };
         voteBackdrop.classList.remove("hidden");
       }
+      const ballotsNow = (votePhase && votePhase.ballots) || {};
+      const totalPlayersNow = Object.keys(scores || {}).filter((k) => scores[k] && typeof scores[k].name === "string").length;
+      const allVotedNow = !!(votePhase && votePhase.open && totalPlayersNow > 0 && Object.keys(ballotsNow).length >= totalPlayersNow);
+      if (allVotedNow && voteBackdrop && voteBackdrop.classList.contains("hidden")) {
+        voteBackdrop.classList.remove("hidden");
+      }
       if (voteBackdrop && !voteBackdrop.classList.contains("hidden")) {
         renderVoteModal(state);
       }
@@ -7023,34 +7029,60 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
     });
 
 
-    function computeMedalAwards(entries, ballots) {
+    function computeVoteClockAwards(entries, ballots, scores) {
       const totals = {};
-      entries.forEach(([key]) => { totals[key] = 0; });
-      Object.values(ballots || {}).forEach(b => {
-        if (!b) return;
-        const pickKey = b.best || (b.picks && b.picks[1]);
-        if (pickKey && totals[pickKey] !== undefined) totals[pickKey] += 1;
+      const namesByKey = {};
+      entries.forEach(([key, data]) => {
+        totals[key] = 0;
+        namesByKey[key] = (data && data.name) || key;
+      });
+      Object.entries(scores || {}).forEach(([key, data]) => {
+        if (totals[key] === undefined) totals[key] = 0;
+        if (data && data.name) namesByKey[key] = data.name;
       });
 
-      const ranked = entries
-        .map(([key, data]) => ({ key, name: data.name || key, points: totals[key] || 0 }))
-        .sort((a, b) => b.points - a.points);
+      const ballotList = Object.entries(ballots || {}).filter(([, b]) => !!b);
+      ballotList.forEach(([, b]) => {
+        const pickKey = b.best || (b.picks && b.picks[1]);
+        if (pickKey && totals[pickKey] !== undefined) {
+          totals[pickKey] += 1;
+        }
+      });
 
       const awards = {};
-      if (ranked.length > 0 && ranked[0].points > 0) {
-        const topVotes = ranked[0].points;
-        const winners = ranked.filter(r => r.points === topVotes);
-        const splitPts = Math.round((1 / winners.length) * 100) / 100;
-        winners.forEach(item => {
-          awards[item.key] = {
-            name: item.name,
-            votes: item.points,
-            award: splitPts,
-            label: winners.length > 1 ? "🏆 Best Answer (Tie)" : "🏆 Best Answer"
+      Object.keys(totals).forEach((key) => {
+        const votes = totals[key] || 0;
+        const selfBallot = ballots && ballots[key];
+        const selfPicked = !!(selfBallot && (selfBallot.best || (selfBallot.picks && selfBallot.picks[1])) === key);
+        const otherVotes = ballotList.filter(([voterKey, b]) => {
+          if (voterKey === key) return false;
+          const pickKey = b.best || (b.picks && b.picks[1]);
+          return pickKey === key;
+        }).length;
+
+        if (selfPicked && otherVotes === 0) {
+          awards[key] = {
+            name: namesByKey[key] || key,
+            votes,
+            deltaSec: -10,
+            penalizedSelfVote: true,
+            label: "😬 Solo Self-Vote (−10s)"
           };
-        });
-      }
-      return { totals, awards };
+        } else if (votes > 0) {
+          awards[key] = {
+            name: namesByKey[key] || key,
+            votes,
+            deltaSec: votes * 10,
+            penalizedSelfVote: false,
+            label: `🏆 +${votes * 10}s`
+          };
+        }
+      });
+
+      const totalPlayers = Object.keys(scores || {}).filter((k) => scores[k] && typeof scores[k].name === "string").length;
+      const allVoted = totalPlayers > 0 && ballotList.length >= totalPlayers;
+
+      return { totals, awards, ballotCount: ballotList.length, totalPlayers, allVoted };
     }
 
     function renderVoteModal(state) {
@@ -7116,16 +7148,26 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         });
       }
 
-      const { totals, awards } = computeMedalAwards(entries, ballots);
-      const ballotCount = Object.keys(ballots).length;
-      voteTallyBox.classList.remove("hidden");
-      const tallyLines = entries.map(([key, data]) => {
-        const pts = totals[key] || 0;
-        const aw = awards[key];
-        return `${data.name || key}: ${pts} vote${pts === 1 ? "" : "s"}${aw ? ` (${aw.label} → +${aw.award})` : ""}`;
-      });
-      voteTallyBox.innerHTML = `<strong>Ballots received: ${ballotCount}</strong>` +
-        (tallyLines.length ? tallyLines.map(l => `<div>${l}</div>`).join("") : "<div>No entries</div>");
+      const scoresObj = (state && state.scores) || {};
+      const { totals, awards, ballotCount, totalPlayers, allVoted } = computeVoteClockAwards(entries, ballots, scoresObj);
+      const showTally = allVoted || isAwarded || isGameMaster;
+      voteTallyBox.classList.toggle("hidden", !showTally);
+      if (showTally) {
+        const allKeys = Array.from(new Set([...entries.map(([k]) => k), ...Object.keys(awards)]));
+        const tallyLines = allKeys.map((key) => {
+          const entryData = entries.find(([k]) => k === key);
+          const labelName = (entryData && entryData[1] && entryData[1].name) || (scoresObj[key] && scoresObj[key].name) || key;
+          const pts = totals[key] || 0;
+          const aw = awards[key];
+          const deltaText = aw ? ` (${aw.label})` : "";
+          return `${labelName}: ${pts} vote${pts === 1 ? "" : "s"}${deltaText}`;
+        });
+        const statusPrefix = allVoted
+          ? `All players voted (${ballotCount}/${totalPlayers}) — Vote Results:`
+          : `Ballots received: ${ballotCount}${totalPlayers ? ` / ${totalPlayers}` : ""}`;
+        voteTallyBox.innerHTML = `<strong>${statusPrefix}</strong>` +
+          (tallyLines.length ? tallyLines.map(l => `<div>${l}</div>`).join("") : "<div>No entries</div>");
+      }
 
       submitVoteBtn.disabled = isLocked || isAwarded || !voterKey || entries.length === 0;
       submitVoteBtn.textContent = isAwarded ? "Voting Closed" : (isLocked ? "Vote Locked ✓" : "Submit Votes");
@@ -7133,7 +7175,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       if (isGameMaster) {
         awardVoteBtn.classList.remove("hidden");
         awardVoteBtn.disabled = isAwarded || entries.length === 0;
-        awardVoteBtn.textContent = isAwarded ? "Best Answer Awarded ✓" : "🏆 Award Best Answer & Close";
+        awardVoteBtn.textContent = isAwarded ? "Time Awarded & Closed ✓" : "🏆 Award Time & Close";
       } else {
         awardVoteBtn.classList.add("hidden");
       }
@@ -7195,18 +7237,15 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       if (votePhase.awarded) return;
 
       const responses = (currentState && currentState.responses) || {};
+      const scoresObj = (currentState && currentState.scores) || {};
       const entries = Object.entries(responses)
         .filter(([, v]) => v && (typeof v.text === "string" || typeof v.imageData === "string"))
         .sort((a, b) => (a[1].ts || 0) - (b[1].ts || 0));
-      const { awards } = computeMedalAwards(entries, votePhase.ballots || {});
+      const { awards } = computeVoteClockAwards(entries, votePhase.ballots || {}, scoresObj);
 
       Object.entries(awards).forEach(([key, info]) => {
-        const scoreRef = gameSubRef(`scores/${key}`);
-        runTransaction(scoreRef, (existing) => {
-          const prev = (existing && typeof existing.score === "number") ? existing.score : 0;
-          const name = (existing && existing.name) || info.name || key;
-          return { name, score: Math.round((prev + info.award) * 10) / 10 };
-        }).catch(() => {});
+        if (!scoresObj[key]) return;
+        adjustPlayerSurvivalTime(key, info.deltaSec, true);
       });
 
       update(liveRef, {
@@ -7214,7 +7253,8 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         "votePhase/open": false,
         updatedAt: Date.now()
       }).then(() => {
-        showStatus("Medals awarded & voting closed!");
+        voteBackdrop.classList.add("hidden");
+        showStatus("Survival clocks updated & voting closed!");
       });
     });
 
