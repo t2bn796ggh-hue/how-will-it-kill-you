@@ -2888,6 +2888,8 @@
     body.player-eliminated #settingsMenu,
     body.player-eliminated #rulesBackdrop,
     body.player-eliminated #finalScoresBackdrop,
+    body.player-eliminated #winnerBackdrop,
+    body.player-eliminated #winnerRematchBtn,
     body.player-eliminated #backToLobbyBtn {
       pointer-events: auto !important;
       opacity: 1;
@@ -4375,6 +4377,7 @@
     const gmActionEndGameBtn = document.getElementById("gmActionEndGame");
     const gmHoverEndGameBtn = document.getElementById("gmHoverEndGame");
     let lastShownFinalScoresTs = 0;
+    let lastSeenRematchAt = 0;
 
     function renderFinalScoresModal(state) {
       if (!finalScoresBackdrop || !finalScoresList) return;
@@ -6019,6 +6022,18 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
     }
 
     function renderState(state) {
+      if (state && state.rematchAt && state.rematchAt !== lastSeenRematchAt) {
+        lastSeenRematchAt = state.rematchAt;
+        winnerAnnouncedForGame = false;
+        localEliminatedPlayed = new Set();
+        clickingClockStartedForKey = "";
+        lastShownFinalScoresTs = 0;
+        lastAutoArmedCardToken = null;
+        document.body.classList.remove("player-eliminated");
+        if (finalScoresBackdrop) finalScoresBackdrop.classList.add("hidden");
+        if (voteBackdrop) voteBackdrop.classList.add("hidden");
+        closeWinnerModal();
+      }
       if (state && state.status === "ended" && !isGameMaster) {
         showStartScreen();
         showStatus("Game Master started a new lobby.");
@@ -8493,6 +8508,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
           timerPausedRemainingMs: 0,
           timerDurationMs: 0,
           endGMBonusAwardedTo: null,
+          rematchAt: now,
           "survival/started": false,
           "survival/paused": false,
           "survival/pausedAt": null,
@@ -8512,7 +8528,9 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         closeWinnerModal();
         update(liveRef, updates).then(() => {
           showStatus(`🔄 Rematch! New GM: ${scores[newGMKey].name}`);
-        }).catch(() => {});
+        }).catch((err) => {
+          showStatus("Rematch error: " + (err && err.message ? err.message : err));
+        });
       });
     }
 
