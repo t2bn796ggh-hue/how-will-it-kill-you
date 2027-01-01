@@ -7925,8 +7925,10 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
 
     if (undoDrawBtn) {
       undoDrawBtn.addEventListener("click", () => {
+        if (drawStrokes.length === 0) return;
         drawStrokes.pop();
         redrawCanvas();
+        if (isDrawingLiveDrawer) scheduleLiveDrawSync();
       });
     }
 
@@ -7934,6 +7936,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       clearDrawBtn.addEventListener("click", () => {
         drawStrokes = [];
         redrawCanvas();
+        if (isDrawingLiveDrawer) scheduleLiveDrawSync();
       });
     }
 
