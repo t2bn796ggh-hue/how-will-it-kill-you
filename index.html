@@ -5389,9 +5389,22 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
     }
 
     function pushCardToLive(cardIdx, extraUpdates = {}) {
+      const chosenCard = allCards[cardIdx];
       update(liveRef, {
         cardIndex: cardIdx,
-        deck: allCards[cardIdx].deck,
+        deck: chosenCard.deck,
+        activeCard: {
+          cardId: chosenCard.cardId || "",
+          deck: chosenCard.deck || "",
+          title: chosenCard.title || "",
+          prompt: chosenCard.prompt || "",
+          answer: chosenCard.answer || "",
+          imageUrl: chosenCard.imageUrl || "",
+          options: Array.isArray(chosenCard.options) ? chosenCard.options : [],
+          reference: chosenCard.reference || "",
+          mode: chosenCard.mode || "",
+          explanation: chosenCard.explanation || ""
+        },
         revealed: false,
         referenceRevealed: false,
         lastPeek: null,
@@ -6503,7 +6516,18 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       renderScoreboard(scores, buzzer);
 
       // Card display
-      const hasCard = state && state.cardIndex !== undefined && state.cardIndex >= 0 && allCards[state.cardIndex];
+      const resolvedCard = (() => {
+        if (!state) return null;
+        if (state.activeCard && state.activeCard.cardId) {
+          const byId = allCards.find(c => c && c.cardId === state.activeCard.cardId);
+          if (byId) return byId;
+        }
+        if (state.cardIndex !== undefined && state.cardIndex >= 0 && allCards[state.cardIndex]) {
+          return allCards[state.cardIndex];
+        }
+        return state.activeCard || null;
+      })();
+      const hasCard = !!resolvedCard;
       if (!hasCard) {
         cardDeckEl.textContent = "—";
         cardCounterEl.textContent = "";
@@ -6525,12 +6549,12 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         buzzBtn.disabled = true;
         buzzBtn.title = "Buzz In!";
       } else {
-        const card = allCards[state.cardIndex];
+        const card = resolvedCard;
         maybeAutoArmDrawLiveCard(state, card);
         applyCardModeUI(card);
         cardPromptEl.classList.remove("waiting-msg");
         cardDeckEl.textContent = card.deck || "Card";
-        cardCounterEl.textContent = `#${state.cardIndex + 1}`;
+        cardCounterEl.textContent = card.cardId || (state.cardIndex >= 0 ? `#${state.cardIndex + 1}` : "");
 
         const ldActiveCard = !!(state.liveDraw && state.liveDraw.active && (state.liveDraw.cardIndex === undefined || state.liveDraw.cardIndex === state.cardIndex));
         const isDrawLiveRound = !!(isDrawLiveCard(card) || ldActiveCard || (state.mode && String(state.mode).toLowerCase().replace(/[^a-z0-9]/g, "") === "drawlive"));
