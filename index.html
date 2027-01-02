@@ -5437,8 +5437,8 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         updatedAt: Date.now(),
         cardHistory,
         historyCursor,
-        updatedAt: Date.now(),
-        ...extraUpdates
+        ...extraUpdates,
+        updatedAt: Date.now()
       }).catch(err => {
         showStatus("Firebase write error: " + err.message);
       });
@@ -6525,7 +6525,10 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         if (state.cardIndex !== undefined && state.cardIndex >= 0 && allCards[state.cardIndex]) {
           return allCards[state.cardIndex];
         }
-        return state.activeCard || null;
+        if (state.activeCard && (state.activeCard.title || state.activeCard.prompt || state.activeCard.deck)) {
+          return state.activeCard;
+        }
+        return null;
       })();
       const hasCard = !!resolvedCard;
       if (!hasCard) {
