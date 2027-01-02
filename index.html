@@ -4173,6 +4173,7 @@
     const voteResultsList = document.getElementById("voteResultsList");
     let draftVotePicks = { 1: null, 2: null, 3: null };
     let lastAutoOpenedVoteCard = null;
+    let lastAutoTriggeredRoundKey = null;
     let lastSeenVoteAwardedAt = 0;
     let voteResultsAutoCloseTimer = null;
     const playerVoteBanner = document.getElementById("playerVoteBanner");
@@ -6457,6 +6458,48 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       const votePhase = state && state.votePhase ? state.votePhase : null;
       const responseEntries = Object.entries(responses || {}).filter(([, v]) => v && (typeof v.text === "string" || typeof v.imageData === "string"));
       const hasVoteEntries = responseEntries.length > 0;
+      const activeCardNow = (state && state.cardIndex >= 0 && allCards[state.cardIndex]) || null;
+      const isFreeResponseRound = !!(
+        activeCardNow && (
+          cardUsesFreeResponse(activeCardNow) ||
+          getCardMode(activeCardNow) === "draw" ||
+          (state && state.freeResponseForced) ||
+          (state && state.groupDraw && state.groupDraw.active)
+        )
+      );
+      const rosterKeys = Object.keys(scores || {}).filter((k) => scores[k] && typeof scores[k].name === "string");
+      const submittedKeys = new Set(responseEntries.map(([k]) => k));
+      const allPlayersSubmitted = !!(
+        isGameMaster &&
+        liveRef &&
+        isFreeResponseRound &&
+        rosterKeys.length > 0 &&
+        rosterKeys.every((k) => submittedKeys.has(k))
+      );
+      const roundTriggerKey = `${state ? state.cardIndex : -1}_${(state && state.groupDraw && state.groupDraw.roundId) || ""}`;
+      if (
+        allPlayersSubmitted &&
+        roundTriggerKey !== lastAutoTriggeredRoundKey &&
+        (!votePhase || (!votePhase.open && !votePhase.awarded))
+      ) {
+        lastAutoTriggeredRoundKey = roundTriggerKey;
+        const openedAt = Date.now();
+        const autoUpdates = {
+          "groupDraw/active": false,
+          votePhase: {
+            open: true,
+            awarded: false,
+            openedAt,
+            cardIndex: state ? state.cardIndex : -1,
+            ballots: null
+          },
+          updatedAt: openedAt
+        };
+        responseEntries.forEach(([k]) => {
+          autoUpdates[`responses/${k}/revealed`] = true;
+        });
+        update(liveRef, autoUpdates).catch(() => {});
+      }
       if (isGameMaster) {
         if (revealAllResponsesBtn) {
           revealAllResponsesBtn.classList.toggle("hidden", !hasVoteEntries);
@@ -6484,6 +6527,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       if (voteToken && voteToken !== lastAutoOpenedVoteCard) {
         lastAutoOpenedVoteCard = voteToken;
         draftVotePicks = { 1: null, 2: null, 3: null };
+      lastAutoTriggeredRoundKey = `${currentState ? currentState.cardIndex : -1}_${(currentState && currentState.groupDraw && currentState.groupDraw.roundId) || ""}`;
         voteBackdrop.classList.remove("hidden");
       }
       const ballotsNow = (votePhase && votePhase.ballots) || {};
