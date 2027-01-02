@@ -6459,7 +6459,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
           openPlayerVoteBtn.textContent = "Vote Now";
           playerVoteBanner.classList.remove("hidden");
         } else if (votePhase && votePhase.awarded && hasVoteEntries) {
-          playerVoteBannerText.textContent = "🏆 Voting complete — medals awarded!";
+          playerVoteBannerText.textContent = "🏆 Voting complete — scores awarded!";
           openPlayerVoteBtn.textContent = "View Results";
           playerVoteBanner.classList.remove("hidden");
         } else {
@@ -7540,14 +7540,32 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
 
     function renderVoteResultsModal(votePhase) {
       if (!voteResultsBackdrop || !voteResultsList) return;
-      const results = (votePhase && votePhase.awardResults) || [];
+      const vp = votePhase || (currentState && currentState.votePhase) || {};
+      let results = Array.isArray(vp.awardResults) ? vp.awardResults : [];
+      if (results.length === 0 && currentState) {
+        const responses = currentState.responses || {};
+        const scoresObj = currentState.scores || {};
+        const entries = Object.entries(responses)
+          .filter(([, v]) => v && (typeof v.text === "string" || typeof v.imageData === "string"))
+          .sort((a, b) => (a[1].ts || 0) - (b[1].ts || 0));
+        const { awards, totals } = computeVoteClockAwards(entries, vp.ballots || {}, scoresObj);
+        results = Object.entries(scoresObj)
+          .filter(([, v]) => v && typeof v.name === "string")
+          .map(([key, v]) => ({
+            key,
+            name: v.name,
+            votes: totals[key] || 0,
+            deltaSec: awards[key] ? awards[key].deltaSec : 0
+          }))
+          .sort((a, b) => b.deltaSec - a.deltaSec || a.name.localeCompare(b.name));
+      }
       if (voteResultsPrompt) {
-        voteResultsPrompt.textContent = votePhase && votePhase.prompt
-          ? `Prompt: "${votePhase.prompt}"`
-          : "Survival clock changes from this vote:";
+        voteResultsPrompt.textContent = vp.prompt
+          ? `Prompt: "${vp.prompt}"`
+          : "Survival clock scoring from this vote:";
       }
       voteResultsList.innerHTML = "";
-      if (!Array.isArray(results) || results.length === 0) {
+      if (results.length === 0) {
         voteResultsList.innerHTML = `<div class="gm-picker-empty">No time changes recorded.</div>`;
       } else {
         results.forEach((r) => {
@@ -7656,8 +7674,13 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
 
     if (openPlayerVoteBtn) {
       openPlayerVoteBtn.addEventListener("click", () => {
-        voteBackdrop.classList.remove("hidden");
-        renderVoteModal(currentState);
+        const vp = currentState && currentState.votePhase ? currentState.votePhase : null;
+        if (vp && vp.awarded && voteResultsBackdrop) {
+          renderVoteResultsModal(vp);
+        } else {
+          voteBackdrop.classList.remove("hidden");
+          renderVoteModal(currentState);
+        }
       });
     }
     voteCloseBtn.addEventListener("click", () => voteBackdrop.classList.add("hidden"));
