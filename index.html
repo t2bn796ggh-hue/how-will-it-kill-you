@@ -6563,12 +6563,18 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       // Card display
       const resolvedCard = (() => {
         if (!state) return null;
+        const expectedDeck = normalizeDeckName(state.deck || (state.activeCard && state.activeCard.deck) || "");
         if (state.activeCard && state.activeCard.cardId) {
           const byId = allCards.find(c => c && c.cardId === state.activeCard.cardId);
-          if (byId) return byId;
+          if (byId && (!expectedDeck || normalizeDeckName(byId.deck) === expectedDeck)) {
+            return byId;
+          }
         }
         if (state.cardIndex !== undefined && state.cardIndex >= 0 && allCards[state.cardIndex]) {
-          return allCards[state.cardIndex];
+          const byIdx = allCards[state.cardIndex];
+          if (!expectedDeck || normalizeDeckName(byIdx.deck) === expectedDeck) {
+            return byIdx;
+          }
         }
         if (state.activeCard && (state.activeCard.title || state.activeCard.prompt || state.activeCard.deck)) {
           return state.activeCard;
@@ -8784,10 +8790,17 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         const rows = parseCSV(csvText);
 
         // Skip header row (index 0). Columns F-I (indices 5-8) are optional Option A-D.
+        const canonicalDeckName = (raw) => {
+          const t = (raw || "").trim();
+          const low = t.toLowerCase();
+          if (low === "you & haiku" || low === "you and haiku") return "You & Haiku";
+          if (low === "poison or snack?" || low === "poison or snack") return "Poison or Snack?";
+          return t;
+        };
         allCards = rows.slice(1)
           .filter(r => r[0] && (r[1] || r[2]))
           .map(r => ({
-            deck: (r[0] || "").trim(),
+            deck: canonicalDeckName(r[0]),
             title: (r[1] || "").trim(),
             prompt: (r[2] || "").trim(),
             answer: (r[3] || "").trim(),
