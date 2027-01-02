@@ -5037,6 +5037,12 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         showStatus("You already answered this card correctly and cannot buzz in.");
         return;
       }
+      const attemptsMap = (currentState && currentState.mcAttempts && curCardIdx >= 0 && currentState.mcAttempts[curCardIdx]) || {};
+      const myAttemptsArr = Array.isArray(attemptsMap[buzzKey]) ? attemptsMap[buzzKey] : [];
+      if (myAttemptsArr.length > 0) {
+        showStatus("You already missed on this card and cannot buzz in on subsequent tries.");
+        return;
+      }
       runTransaction(buzzerRef, (current) => {
         if (current && current.name) {
           return; // Already locked by someone else
@@ -5690,7 +5696,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       } else if (myLockedOut) {
         choicesHintEl.textContent = "Locked out from answering this card.";
       } else if (myAttempts.length > 0) {
-        choicesHintEl.textContent = "Missed — try another answer directly or buzz in (+2/−1)";
+        choicesHintEl.textContent = "Missed — buzzer locked; another wrong pick costs −10s";
       } else if (eliminated.length > 0) {
         choicesHintEl.textContent = "Buzz in (+2/−1) or tap once (+10s / retry) to steal!";
       } else if (myName) {
@@ -5816,14 +5822,24 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
                   showStatus("Firebase write error: " + err.message);
                 });
               } else {
+                const priorWrongTries = myAttempts.length;
                 const nextPlayerAttempts = Array.from(new Set([...myAttempts, letter]));
                 const attemptUpdates = { updatedAt: now };
                 if (cardIdx >= 0) {
                   attemptUpdates[`mcAttempts/${cardIdx}/${pKey}`] = nextPlayerAttempts;
                   attemptUpdates[`mcPrivatePicks/${cardIdx}/${pKey}`] = letter;
                 }
+                if (priorWrongTries >= 1) {
+                  attemptUpdates.wrongTs = now;
+                  adjustPlayerSurvivalTime(pKey, -10, true);
+                  playWrongBonk();
+                }
                 update(liveRef, attemptUpdates).then(() => {
-                  showStatus(`❌ ${letter} isn't it — try another answer or buzz in.`);
+                  if (priorWrongTries >= 1) {
+                    showStatus(`❌ ${letter} isn't it — −10s penalty (buzzer locked).`);
+                  } else {
+                    showStatus(`❌ ${letter} isn't it — buzzer locked for this card.`);
+                  }
                 }).catch(err => {
                   showStatus("Firebase write error: " + err.message);
                 });
@@ -6631,7 +6647,9 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         const isPeekLockedGM = !!(isGameMaster && myBuzzKey && peekLockedMap[myBuzzKey]);
         const solvedCardMap = (state && state.mcSolved && state.cardIndex >= 0 && state.mcSolved[state.cardIndex]) || {};
         const isSolvedLocked = !!(myBuzzKey && solvedCardMap[myBuzzKey]);
-        const isLockedOut = !!(myBuzzKey && (lockedOutMap[myBuzzKey] || isPeekLockedGM || isSolvedLocked));
+        const attemptsCardMap = (state && state.mcAttempts && state.cardIndex >= 0 && state.mcAttempts[state.cardIndex]) || {};
+        const hasMissedUnbuzzed = !!(myBuzzKey && Array.isArray(attemptsCardMap[myBuzzKey]) && attemptsCardMap[myBuzzKey].length > 0);
+        const isLockedOut = !!(myBuzzKey && (lockedOutMap[myBuzzKey] || isPeekLockedGM || isSolvedLocked || hasMissedUnbuzzed));
         if (!myBuzzName) {
           buzzBtn.disabled = true;
           buzzBtn.title = "Enter your name above to buzz";
@@ -6639,7 +6657,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
           buzzBtn.disabled = true;
           buzzBtn.title = isPeekLockedGM
             ? "Locked out for this card after peeking"
-            : (isSolvedLocked ? "Already answered this card correctly" : "Locked out from stealing on this card");
+            : (isSolvedLocked ? "Already answered this card correctly" : (hasMissedUnbuzzed ? "Locked out from buzzing after a wrong pick" : "Locked out from stealing on this card"));
         } else if (buzzer && buzzer.name) {
           buzzBtn.disabled = true;
           buzzBtn.title = buzzer.name === myBuzzName ? "You Buzzed In!" : `Locked (${buzzer.name})`;
