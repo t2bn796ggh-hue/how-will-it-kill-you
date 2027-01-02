@@ -5530,7 +5530,10 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
     function pushCardToLive(cardIdx, extraUpdates = {}) {
       const chosenCard = allCards[cardIdx];
       const existingRecent = Array.isArray(currentState && currentState.recentAnswers) ? [...currentState.recentAnswers] : [];
-      const fallbackLabel = (chosenCard.answer || "").trim() || (chosenCard.title || "").trim() || chosenCard.deck || "Mystery Card";
+      const isSnackOrPoison = normalizeDeckName(chosenCard.deck) === "poison or snack?";
+      const fallbackLabel = isSnackOrPoison
+        ? ((chosenCard.title || "").trim() || (chosenCard.answer || "").trim() || chosenCard.deck || "Mystery Card")
+        : ((chosenCard.answer || "").trim() || (chosenCard.title || "").trim() || chosenCard.deck || "Mystery Card");
       const newEntry = {
         cardId: chosenCard.cardId || `#${cardIdx + 1}`,
         deck: chosenCard.deck || "",
@@ -9813,9 +9816,27 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
     const memorySubtitle = document.getElementById("memorySubtitle");
     let memoryDraftRanks = {};
     let lastAutoOpenedMemoryRoundId = null;
+    let memoryAutoCloseTimer = null;
+    let lastMemoryAwardedRoundId = null;
 
     function closeMemoryModal() {
+      if (memoryAutoCloseTimer) {
+        clearTimeout(memoryAutoCloseTimer);
+        memoryAutoCloseTimer = null;
+      }
       if (memoryBackdrop) memoryBackdrop.classList.add("hidden");
+    }
+
+    function computeMemoryDeltaSec(correctCount, totalCount) {
+      if (totalCount === 5) {
+        if (correctCount === 5) return 30;
+        if (correctCount >= 3) return 10;
+        return -10;
+      }
+      const ratio = totalCount > 0 ? correctCount / totalCount : 0;
+      if (ratio >= 1) return 30;
+      if (ratio >= 0.6) return 10;
+      return -10;
     }
 
     if (memoryCloseBtn) memoryCloseBtn.addEventListener("click", closeMemoryModal);
@@ -9880,9 +9901,9 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
           const pickedHere = memoryDraftRanks[item.id] === r;
           pill.className = "memory-rank-pill" + (pickedHere ? " picked" : "");
           pill.textContent = String(r);
-          pill.disabled = isLocked || isRevealed || isGameMaster;
+          pill.disabled = isLocked || isRevealed;
           pill.addEventListener("click", () => {
-            if (isLocked || isRevealed || isGameMaster) return;
+            if (isLocked || isRevealed) return;
             // Clear any other item holding this rank so each 1..N is unique
             Object.keys(memoryDraftRanks).forEach(k => {
               if (memoryDraftRanks[k] === r) delete memoryDraftRanks[k];
@@ -9900,7 +9921,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
 
       const subCount = Object.keys(submissions).length;
       if (memorySubmitBtn) {
-        memorySubmitBtn.classList.toggle("hidden", isGameMaster || isRevealed);
+        memorySubmitBtn.classList.toggle("hidden", isRevealed);
         memorySubmitBtn.disabled = isLocked || Object.keys(memoryDraftRanks).length < mc.items.length;
         memorySubmitBtn.textContent = isLocked ? "Order Locked ✓" : "Lock In Order";
       }
@@ -9914,9 +9935,11 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         if (isRevealed) {
           const lines = Object.entries(submissions).map(([, sub]) => {
             const correctCount = mc.items.filter(it => sub.ranks && sub.ranks[it.id] === it.trueRank).length;
-            return `${sub.name || "Player"}: ${correctCount} / ${mc.items.length} exact`;
+            const deltaSec = computeMemoryDeltaSec(correctCount, mc.items.length);
+            const sign = deltaSec > 0 ? `+${deltaSec}s` : `${deltaSec}s`;
+            return `${sub.name || "Player"}: ${correctCount} / ${mc.items.length} exact (${sign})`;
           });
-          memoryResultsBox.innerHTML = "<strong>Results:</strong>" + (lines.length ? lines.map(l => `<div>${l}</div>`).join("") : "<div>No player submissions yet.</div>");
+          memoryResultsBox.innerHTML = "<strong>Results (Option C):</strong>" + (lines.length ? lines.map(l => `<div>${l}</div>`).join("") : "<div>No submissions yet.</div>");
           memoryResultsBox.classList.remove("hidden");
         } else {
           memoryResultsBox.classList.add("hidden");
@@ -9963,7 +9986,7 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
           showStatus("Assign a number to every answer first.");
           return;
         }
-        const authorName = playerName || "Player";
+        const authorName = playerName || (isGameMaster ? "Game Master" : "Player");
         const key = sanitizeKey(authorName);
         set(gameSubRef(`memoryChallenge/submissions/${key}`), {
           name: authorName,
@@ -9980,12 +10003,29 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
 
     if (memoryRevealBtn) {
       memoryRevealBtn.addEventListener("click", () => {
-        if (!isGameMaster || !liveRef) return;
+        if (!isGameMaster || !liveRef || !currentState || !currentState.memoryChallenge) return;
+        const mc = currentState.memoryChallenge;
+        const roundKey = mc.roundId || String(mc.openedAt || Date.now());
+        const submissions = mc.submissions || {};
+        const items = Array.isArray(mc.items) ? mc.items : [];
+
+        if (lastMemoryAwardedRoundId !== roundKey && !mc.awarded) {
+          lastMemoryAwardedRoundId = roundKey;
+          Object.entries(submissions).forEach(([key, sub]) => {
+            if (!sub || !sub.ranks) return;
+            const correctCount = items.filter(it => sub.ranks[it.id] === it.trueRank).length;
+            const deltaSec = computeMemoryDeltaSec(correctCount, items.length);
+            adjustPlayerSurvivalTime(key, deltaSec, true);
+          });
+        }
+
         update(liveRef, {
           "memoryChallenge/revealed": true,
+          "memoryChallenge/awarded": true,
+          "memoryChallenge/revealedAt": Date.now(),
           updatedAt: Date.now()
         }).then(() => {
-          showStatus("🧠 Correct order revealed!");
+          showStatus("🧠 Order revealed & Option C clocks updated (auto-closing in 3s)!");
         }).catch(() => {});
       });
     }
@@ -10001,6 +10041,12 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       }
       if (memoryBackdrop && !memoryBackdrop.classList.contains("hidden") && mc) {
         renderMemoryModal(state);
+        if (mc.revealed && !memoryAutoCloseTimer) {
+          memoryAutoCloseTimer = setTimeout(() => {
+            memoryAutoCloseTimer = null;
+            closeMemoryModal();
+          }, 3000);
+        }
       }
     };
 
