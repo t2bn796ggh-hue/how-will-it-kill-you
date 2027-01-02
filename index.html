@@ -8092,8 +8092,8 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         const activeCard = (currentState && currentState.cardIndex >= 0 && allCards[currentState.cardIndex]) || null;
         const activeMode = activeCard ? getCardMode(activeCard) : "";
         let promptText = "";
-        if (activeMode === "draw" && activeCard && activeCard.prompt && activeCard.prompt.trim()) {
-          promptText = activeCard.prompt.trim();
+        if (activeMode === "draw" && activeCard) {
+          promptText = (activeCard.prompt || activeCard.title || "Draw the clue!").trim();
         } else {
           const answerPool = allCards.map(c => (c && c.answer ? c.answer.trim() : "")).filter(Boolean);
           promptText = answerPool.length > 0
@@ -8746,6 +8746,12 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         selectedDeck = "All Decks";
         refillPool(selectedDeck);
 
+        const deckCounts = allCards.reduce((acc, c) => {
+          const k = (c.deck || "Unknown").trim();
+          acc[k] = (acc[k] || 0) + 1;
+          return acc;
+        }, {});
+        console.log("[HWIKY] Deck counts:", deckCounts);
         showStatus(`Loaded ${allCards.length} cards across ${decks.length} decks`);
         renderDeckButtons();
         updatePoolInfo();
