@@ -2742,6 +2742,53 @@
       border-color: #93c5fd;
       color: #ffffff;
     }
+    .draw-btn-purple {
+      background: linear-gradient(135deg, #7e22ce, #581c87);
+      border-color: #d8b4fe;
+      color: #ffffff;
+    }
+    .memory-item-row {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .memory-item-label {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #f8fafc;
+      flex: 1;
+      line-height: 1.3;
+    }
+    .memory-rank-group {
+      display: flex;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .memory-rank-pill {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #e2e8f0;
+      font-size: 0.8rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .memory-rank-pill.picked {
+      background: #a855f7;
+      border-color: #f3e8ff;
+      color: #ffffff;
+    }
+    .memory-rank-pill:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
     .bonus-fr-box {
       margin-top: 10px;
       background: linear-gradient(160deg, rgba(15, 32, 56, 0.96), rgba(10, 21, 38, 0.99));
@@ -3429,6 +3476,7 @@
           <button id="drawGmClueBtn" type="button" class="draw-trigger-btn draw-btn-yellow hidden" title="Type a custom clue for all players to draw (60s)">✏️ Draw GM Clue</button>
           <button id="drawLiveBtn" type="button" class="draw-trigger-btn draw-btn-red hidden" title="Pick a player to Draw Live (60s)" aria-label="Draw Live for the Master">🎨 Draw Live for the Master</button>
           <button id="togglePlayerFrBtn" type="button" class="draw-trigger-btn draw-btn-blue hidden" title="Show or hide a bonus Free Response box for players">✍️ Bonus Free Response: OFF</button>
+          <button id="memoryChallengeBtn" type="button" class="draw-trigger-btn draw-btn-purple hidden" title="Test players on the order of the last 5 answers (1 = most recent, 5 = oldest)">🧠 Memory</button>
         </div>
       </div>
       <div id="freeResponseStatus" class="fr-status"></div>
@@ -3573,6 +3621,25 @@
       <div id="voteResultsList" class="gm-picker-list" style="max-height:50vh;"></div>
       <div class="switch-modal-actions" style="margin-top:4px;">
         <button id="voteResultsOkBtn" type="button" class="switch-allow-btn">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Memory Challenge Modal (rank last 5 answers 1=most recent .. 5=oldest) -->
+  <div id="memoryBackdrop" class="gm-picker-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="memoryTitle">
+    <div class="vote-modal">
+      <div class="gm-picker-header">
+        <span id="memoryTitle">🧠 Memory Challenge</span>
+        <button id="memoryCloseBtn" class="gm-picker-close" aria-label="Close">×</button>
+      </div>
+      <div id="memorySubtitle" class="switch-modal-body" style="font-size:0.84rem;color:#cbd5e1;">
+        Number the last 5 answers from <strong>1 (most recent)</strong> to <strong>5 (oldest)</strong>.
+      </div>
+      <div id="memoryItemsList" style="display:flex;flex-direction:column;gap:8px;"></div>
+      <div id="memoryResultsBox" class="vote-tally-box hidden"></div>
+      <div class="switch-modal-actions">
+        <button id="memorySubmitBtn" type="button" class="switch-allow-btn">Lock In Order</button>
+        <button id="memoryRevealBtn" type="button" class="vote-trigger-btn hidden" style="flex:1;border-radius:10px;padding:10px 12px;">👁️ Reveal Order</button>
       </div>
     </div>
   </div>
@@ -4401,6 +4468,7 @@
         if (frHeaderLabel) frHeaderLabel.textContent = "Gamemaster Challenges";
         const openDrawBtnEl = document.getElementById("openDrawBtn"); if (openDrawBtnEl) openDrawBtnEl.classList.remove("hidden");
         const drawGmClueBtnEl = document.getElementById("drawGmClueBtn"); if (drawGmClueBtnEl) drawGmClueBtnEl.classList.remove("hidden");
+        const memoryBtnEl = document.getElementById("memoryChallengeBtn"); if (memoryBtnEl) memoryBtnEl.classList.remove("hidden");
         if (drawLiveBtn) {
           drawLiveBtn.classList.remove("hidden");
           drawLiveBtn.textContent = "🎨 Draw Live for the Master";
@@ -4447,6 +4515,7 @@
         if (frHeaderLabelPlayer) frHeaderLabelPlayer.textContent = "Free Response";
         const openDrawBtnEl = document.getElementById("openDrawBtn"); if (openDrawBtnEl) openDrawBtnEl.classList.add("hidden");
         const drawGmClueBtnEl = document.getElementById("drawGmClueBtn"); if (drawGmClueBtnEl) drawGmClueBtnEl.classList.add("hidden");
+        const memoryBtnElP = document.getElementById("memoryChallengeBtn"); if (memoryBtnElP) memoryBtnElP.classList.add("hidden");
         if (drawLiveBtn) drawLiveBtn.classList.add("hidden");
         const toggleFrBtnPlayer = document.getElementById("togglePlayerFrBtn"); if (toggleFrBtnPlayer) toggleFrBtnPlayer.classList.add("hidden");
         voteResponsesBtn.classList.add("hidden");
@@ -5460,7 +5529,19 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
 
     function pushCardToLive(cardIdx, extraUpdates = {}) {
       const chosenCard = allCards[cardIdx];
+      const existingRecent = Array.isArray(currentState && currentState.recentAnswers) ? [...currentState.recentAnswers] : [];
+      const fallbackLabel = (chosenCard.answer || "").trim() || (chosenCard.title || "").trim() || chosenCard.deck || "Mystery Card";
+      const newEntry = {
+        cardId: chosenCard.cardId || `#${cardIdx + 1}`,
+        deck: chosenCard.deck || "",
+        label: fallbackLabel
+      };
+      const updatedRecent = [
+        newEntry,
+        ...existingRecent.filter(e => e && e.cardId !== newEntry.cardId)
+      ].slice(0, 5);
       update(liveRef, {
+        recentAnswers: updatedRecent,
         cardIndex: cardIdx,
         deck: chosenCard.deck,
         activeCard: {
@@ -9720,6 +9801,207 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
 
     window.rematchGame = () => {
       if (winnerRematchBtn) winnerRematchBtn.click();
+    };
+
+    const memoryChallengeBtn = document.getElementById("memoryChallengeBtn");
+    const memoryBackdrop = document.getElementById("memoryBackdrop");
+    const memoryCloseBtn = document.getElementById("memoryCloseBtn");
+    const memoryItemsList = document.getElementById("memoryItemsList");
+    const memoryResultsBox = document.getElementById("memoryResultsBox");
+    const memorySubmitBtn = document.getElementById("memorySubmitBtn");
+    const memoryRevealBtn = document.getElementById("memoryRevealBtn");
+    const memorySubtitle = document.getElementById("memorySubtitle");
+    let memoryDraftRanks = {};
+    let lastAutoOpenedMemoryRoundId = null;
+
+    function closeMemoryModal() {
+      if (memoryBackdrop) memoryBackdrop.classList.add("hidden");
+    }
+
+    if (memoryCloseBtn) memoryCloseBtn.addEventListener("click", closeMemoryModal);
+    if (memoryBackdrop) {
+      memoryBackdrop.addEventListener("click", (e) => {
+        if (e.target === memoryBackdrop) closeMemoryModal();
+      });
+    }
+
+    function buildMemoryRoundItems(state) {
+      const recent = Array.isArray(state && state.recentAnswers) ? state.recentAnswers : [];
+      const ordered = recent.slice(0, 5).map((item, idx) => ({
+        id: item.cardId || `m_${idx}`,
+        label: (item.label || item.answer || item.title || "Card").trim(),
+        trueRank: idx + 1
+      }));
+      const shuffled = [...ordered];
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      return { ordered, shuffled };
+    }
+
+    function renderMemoryModal(state) {
+      if (!memoryBackdrop || !memoryItemsList) return;
+      const mc = state && state.memoryChallenge ? state.memoryChallenge : null;
+      if (!mc || !Array.isArray(mc.items) || mc.items.length === 0) return;
+
+      const myKey = playerName ? sanitizeKey(playerName) : (isGameMaster ? "_gm" : "");
+      const submissions = mc.submissions || {};
+      const mySub = myKey ? submissions[myKey] : null;
+      const isLocked = !!mySub;
+      const isRevealed = !!mc.revealed;
+
+      if (mySub && mySub.ranks) {
+        memoryDraftRanks = { ...mySub.ranks };
+      }
+
+      if (memorySubtitle) {
+        memorySubtitle.innerHTML = isRevealed
+          ? "Correct order revealed! <strong>1 = most recent</strong>, <strong>" + mc.items.length + " = oldest</strong>."
+          : "Number each answer from <strong>1 (most recent)</strong> to <strong>" + mc.items.length + " (oldest)</strong>.";
+      }
+
+      memoryItemsList.innerHTML = "";
+      mc.items.forEach((item) => {
+        const row = document.createElement("div");
+        row.className = "memory-item-row";
+
+        const labelEl = document.createElement("div");
+        labelEl.className = "memory-item-label";
+        labelEl.textContent = isRevealed
+          ? `#${item.trueRank} — ${item.label}`
+          : item.label;
+
+        const group = document.createElement("div");
+        group.className = "memory-rank-group";
+        for (let r = 1; r <= mc.items.length; r++) {
+          const pill = document.createElement("button");
+          pill.type = "button";
+          const pickedHere = memoryDraftRanks[item.id] === r;
+          pill.className = "memory-rank-pill" + (pickedHere ? " picked" : "");
+          pill.textContent = String(r);
+          pill.disabled = isLocked || isRevealed || isGameMaster;
+          pill.addEventListener("click", () => {
+            if (isLocked || isRevealed || isGameMaster) return;
+            // Clear any other item holding this rank so each 1..N is unique
+            Object.keys(memoryDraftRanks).forEach(k => {
+              if (memoryDraftRanks[k] === r) delete memoryDraftRanks[k];
+            });
+            memoryDraftRanks[item.id] = r;
+            renderMemoryModal(currentState);
+          });
+          group.appendChild(pill);
+        }
+
+        row.appendChild(labelEl);
+        row.appendChild(group);
+        memoryItemsList.appendChild(row);
+      });
+
+      const subCount = Object.keys(submissions).length;
+      if (memorySubmitBtn) {
+        memorySubmitBtn.classList.toggle("hidden", isGameMaster || isRevealed);
+        memorySubmitBtn.disabled = isLocked || Object.keys(memoryDraftRanks).length < mc.items.length;
+        memorySubmitBtn.textContent = isLocked ? "Order Locked ✓" : "Lock In Order";
+      }
+      if (memoryRevealBtn) {
+        memoryRevealBtn.classList.toggle("hidden", !isGameMaster);
+        memoryRevealBtn.disabled = isRevealed;
+        memoryRevealBtn.textContent = isRevealed ? "Revealed ✓" : `👁️ Reveal Order (${subCount} in)`;
+      }
+
+      if (memoryResultsBox) {
+        if (isRevealed) {
+          const lines = Object.entries(submissions).map(([, sub]) => {
+            const correctCount = mc.items.filter(it => sub.ranks && sub.ranks[it.id] === it.trueRank).length;
+            return `${sub.name || "Player"}: ${correctCount} / ${mc.items.length} exact`;
+          });
+          memoryResultsBox.innerHTML = "<strong>Results:</strong>" + (lines.length ? lines.map(l => `<div>${l}</div>`).join("") : "<div>No player submissions yet.</div>");
+          memoryResultsBox.classList.remove("hidden");
+        } else {
+          memoryResultsBox.classList.add("hidden");
+        }
+      }
+    }
+
+    if (memoryChallengeBtn) {
+      memoryChallengeBtn.addEventListener("click", () => {
+        if (!isGameMaster || !liveRef) return;
+        const { ordered, shuffled } = buildMemoryRoundItems(currentState);
+        if (ordered.length < 2) {
+          showStatus("Draw at least 2 cards before starting a Memory Challenge.");
+          return;
+        }
+        const now = Date.now();
+        const roundId = "mem_" + now;
+        memoryDraftRanks = {};
+        update(liveRef, {
+          memoryChallenge: {
+            active: true,
+            roundId,
+            revealed: false,
+            items: shuffled,
+            submissions: null,
+            openedAt: now
+          },
+          updatedAt: now
+        }).then(() => {
+          memoryBackdrop.classList.remove("hidden");
+          renderMemoryModal(currentState);
+          showStatus("🧠 Memory Challenge opened for all players!");
+        }).catch(err => {
+          showStatus("Memory Challenge error: " + err.message);
+        });
+      });
+    }
+
+    if (memorySubmitBtn) {
+      memorySubmitBtn.addEventListener("click", () => {
+        if (!liveRef || !currentState || !currentState.memoryChallenge) return;
+        const mc = currentState.memoryChallenge;
+        if (Object.keys(memoryDraftRanks).length < (mc.items || []).length) {
+          showStatus("Assign a number to every answer first.");
+          return;
+        }
+        const authorName = playerName || "Player";
+        const key = sanitizeKey(authorName);
+        set(gameSubRef(`memoryChallenge/submissions/${key}`), {
+          name: authorName,
+          ranks: { ...memoryDraftRanks },
+          ts: Date.now()
+        }).then(() => {
+          showStatus("Memory order locked in!");
+          renderMemoryModal(currentState);
+        }).catch(err => {
+          showStatus("Error submitting order: " + err.message);
+        });
+      });
+    }
+
+    if (memoryRevealBtn) {
+      memoryRevealBtn.addEventListener("click", () => {
+        if (!isGameMaster || !liveRef) return;
+        update(liveRef, {
+          "memoryChallenge/revealed": true,
+          updatedAt: Date.now()
+        }).then(() => {
+          showStatus("🧠 Correct order revealed!");
+        }).catch(() => {});
+      });
+    }
+
+    const _origRenderStateForMemory = renderState;
+    renderState = function(state) {
+      _origRenderStateForMemory(state);
+      const mc = state && state.memoryChallenge ? state.memoryChallenge : null;
+      if (mc && mc.active && mc.roundId && mc.roundId !== lastAutoOpenedMemoryRoundId) {
+        lastAutoOpenedMemoryRoundId = mc.roundId;
+        memoryDraftRanks = {};
+        if (memoryBackdrop) memoryBackdrop.classList.remove("hidden");
+      }
+      if (memoryBackdrop && !memoryBackdrop.classList.contains("hidden") && mc) {
+        renderMemoryModal(state);
+      }
     };
 
         init();
