@@ -1,5 +1,4 @@
 
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -2723,6 +2722,26 @@
       color: #ffffff;
       box-shadow: 0 0 12px rgba(34, 197, 94, 0.55);
     }
+    .draw-btn-green {
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      border-color: #86efac;
+      color: #ffffff;
+    }
+    .draw-btn-yellow {
+      background: linear-gradient(135deg, #eab308, #ca8a04);
+      border-color: #fef08a;
+      color: #0f172a;
+    }
+    .draw-btn-red {
+      background: linear-gradient(135deg, #dc2626, #991b1b);
+      border-color: #fca5a5;
+      color: #ffffff;
+    }
+    .draw-btn-blue {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      border-color: #93c5fd;
+      color: #ffffff;
+    }
     .bonus-fr-box {
       margin-top: 10px;
       background: linear-gradient(160deg, rgba(15, 32, 56, 0.96), rgba(10, 21, 38, 0.99));
@@ -3393,7 +3412,7 @@
     <!-- Shared: Free Response Section (Players + Game Master type; GM sees all submissions) -->
     <section id="freeResponseBox" class="free-response">
       <div class="fr-header">
-        <span>Free Response</span>
+        <span id="freeResponseHeaderLabel">Free Response</span>
         <div class="fr-item-actions">
           <button id="revealAllResponsesBtn" class="link-btn hidden">Reveal All</button>
           <button id="clearResponsesBtn" class="link-btn hidden">Clear Responses</button>
@@ -3406,9 +3425,10 @@
       </div>
       <div class="fr-row">
         <div class="fr-actions-row">
-          <button id="openDrawBtn" type="button" class="draw-trigger-btn hidden" title="Open 60s drawing round for all players">🎨 Draw</button>
-          <button id="drawLiveBtn" type="button" class="draw-trigger-btn hidden" title="Pick a player to Draw Live (60s)" aria-label="Draw Live">🎨 Draw Live</button>
-          <button id="togglePlayerFrBtn" type="button" class="draw-trigger-btn hidden" title="Show or hide a bonus Free Response box for players">✍️ Bonu$ re$pon$e: OFF</button>
+          <button id="openDrawBtn" type="button" class="draw-trigger-btn draw-btn-green hidden" title="Open 60s drawing round for all players">🎨 Draw</button>
+          <button id="drawGmClueBtn" type="button" class="draw-trigger-btn draw-btn-yellow hidden" title="Type a custom clue for all players to draw (60s)">✏️ Draw GM Clue</button>
+          <button id="drawLiveBtn" type="button" class="draw-trigger-btn draw-btn-red hidden" title="Pick a player to Draw Live (60s)" aria-label="Draw Live for the Master">🎨 Draw Live for the Master</button>
+          <button id="togglePlayerFrBtn" type="button" class="draw-trigger-btn draw-btn-blue hidden" title="Show or hide a bonus Free Response box for players">✍️ Bonus Free Response: OFF</button>
         </div>
       </div>
       <div id="freeResponseStatus" class="fr-status"></div>
@@ -4377,9 +4397,20 @@
         dismissChallengeBtn.classList.remove("hidden");
         gmResponsesListEl.classList.remove("hidden");
         revealAllResponsesBtn.classList.remove("hidden");
+        const frHeaderLabel = document.getElementById("freeResponseHeaderLabel");
+        if (frHeaderLabel) frHeaderLabel.textContent = "Gamemaster Challenges";
         const openDrawBtnEl = document.getElementById("openDrawBtn"); if (openDrawBtnEl) openDrawBtnEl.classList.remove("hidden");
-        if (drawLiveBtn) drawLiveBtn.classList.remove("hidden");
-        const toggleFrBtnEl = document.getElementById("togglePlayerFrBtn"); if (toggleFrBtnEl) toggleFrBtnEl.classList.remove("hidden");
+        const drawGmClueBtnEl = document.getElementById("drawGmClueBtn"); if (drawGmClueBtnEl) drawGmClueBtnEl.classList.remove("hidden");
+        if (drawLiveBtn) {
+          drawLiveBtn.classList.remove("hidden");
+          drawLiveBtn.textContent = "🎨 Draw Live for the Master";
+        }
+        const toggleFrBtnEl = document.getElementById("togglePlayerFrBtn");
+        if (toggleFrBtnEl) {
+          toggleFrBtnEl.classList.remove("hidden");
+          const on = !!(currentState && currentState.freeResponseForced);
+          toggleFrBtnEl.textContent = on ? "✍️ Bonus Free Response: ON" : "✍️ Bonus Free Response: OFF";
+        }
         voteResponsesBtn.classList.remove("hidden");
         clearResponsesBtn.classList.remove("hidden");
         becomeGMBtn.classList.add("hidden");
@@ -4412,7 +4443,10 @@
         if (frBoxEl) frBoxEl.classList.remove("hidden");
         gmResponsesListEl.classList.remove("hidden");
         revealAllResponsesBtn.classList.add("hidden");
+        const frHeaderLabelPlayer = document.getElementById("freeResponseHeaderLabel");
+        if (frHeaderLabelPlayer) frHeaderLabelPlayer.textContent = "Free Response";
         const openDrawBtnEl = document.getElementById("openDrawBtn"); if (openDrawBtnEl) openDrawBtnEl.classList.add("hidden");
+        const drawGmClueBtnEl = document.getElementById("drawGmClueBtn"); if (drawGmClueBtnEl) drawGmClueBtnEl.classList.add("hidden");
         if (drawLiveBtn) drawLiveBtn.classList.add("hidden");
         const toggleFrBtnPlayer = document.getElementById("togglePlayerFrBtn"); if (toggleFrBtnPlayer) toggleFrBtnPlayer.classList.add("hidden");
         voteResponsesBtn.classList.add("hidden");
@@ -6445,8 +6479,8 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       const forcedFR = !!(state && state.freeResponseForced);
       const toggleFrBtnSync = document.getElementById("togglePlayerFrBtn");
       if (toggleFrBtnSync) {
-        toggleFrBtnSync.textContent = forcedFR ? "✍️ Bonu$ re$pon$e: ON" : "✍️ Bonu$ re$pon$e: OFF";
-        toggleFrBtnSync.classList.toggle("is-active-toggle", forcedFR);
+        toggleFrBtnSync.textContent = forcedFR ? "✍️ Bonus Free Response: ON" : "✍️ Bonus Free Response: OFF";
+        toggleFrBtnSync.classList.toggle("is-active-toggle", false);
       }
       const bonusFrBox = document.getElementById("bonusFreeResponseBox");
       if (bonusFrBox) {
@@ -8199,6 +8233,52 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         e.stopPropagation();
         if (!isGameMaster) return;
         openDrawBtn.click();
+      });
+    }
+
+    const drawGmClueBtn = document.getElementById("drawGmClueBtn");
+    if (drawGmClueBtn && drawBackdrop) {
+      drawGmClueBtn.addEventListener("click", () => {
+        if (!isGameMaster || !liveRef) return;
+        const customClue = window.prompt("Type the clue for all players to draw (60s):");
+        if (customClue === null) return;
+        const promptText = customClue.trim();
+        if (!promptText) {
+          showStatus("Please enter a drawing clue first.");
+          return;
+        }
+        const now = Date.now();
+        const endsAt = now + TIMER_60_MS;
+        const roundId = "gm_draw_" + now;
+        update(liveRef, {
+          timerEndAt: endsAt,
+          timerPausedRemainingMs: 0,
+          timerDurationMs: TIMER_60_MS,
+          groupDraw: {
+            active: true,
+            roundId,
+            prompt: promptText,
+            startedAt: now,
+            endsAt
+          },
+          updatedAt: now
+        }).then(() => {
+          drawStrokes = [];
+          redrawCanvas();
+          const secretBox = document.getElementById("drawSecretClueBox");
+          const secretLabel = secretBox && secretBox.querySelector("strong");
+          const secretText = document.getElementById("drawSecretClueText");
+          if (secretLabel) secretLabel.textContent = "🎨 Draw Prompt";
+          if (secretText) secretText.textContent = promptText;
+          if (secretBox) secretBox.classList.remove("hidden");
+          if (drawStatus) drawStatus.textContent = "60s group drawing round! Submit your artwork before time runs out.";
+          if (submitArtworkBtn) submitArtworkBtn.disabled = false;
+          drawBackdrop.classList.remove("hidden");
+          lockPageScrollForDraw();
+          showStatus(`🎨 60s Draw GM Clue opened: ${promptText}`);
+        }).catch((err) => {
+          showStatus("Error opening GM draw round: " + err.message);
+        });
       });
     }
 
