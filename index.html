@@ -3505,8 +3505,20 @@
       <div id="voteEntriesList" style="display:flex;flex-direction:column;gap:8px;"></div>
       <div id="voteTallyBox" class="vote-tally-box hidden"></div>
       <div class="switch-modal-actions">
-        <button id="submitVoteBtn" class="switch-allow-btn">Submit Votes</button>
-        <button id="awardVoteBtn" class="vote-trigger-btn hidden" style="flex:1;border-radius:10px;padding:10px 12px;">🏆 Award Medals & Close</button>
+        <button id="awardVoteBtn" class="vote-trigger-btn hidden" style="flex:1;border-radius:10px;padding:10px 12px;background:linear-gradient(180deg,#9333ea 0%,#6b21a8 100%);border-color:#d8b4fe;">🏆 Award Time &amp; Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Vote Results Summary Modal (synced to everyone when GM clicks Award Time & Close) -->
+  <div id="voteResultsBackdrop" class="gm-picker-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="voteResultsTitle">
+    <div class="rules-modal" style="max-width:420px;">
+      <span id="voteResultsTitle" class="rules-modal-header">🏆 VOTE RESULTS</span>
+      <button id="voteResultsCloseBtn" class="rules-modal-close" aria-label="Close">×</button>
+      <div id="voteResultsPrompt" class="switch-modal-body" style="text-align:center;color:#fde68a;font-size:0.86rem;"></div>
+      <div id="voteResultsList" class="gm-picker-list" style="max-height:50vh;"></div>
+      <div class="switch-modal-actions" style="margin-top:4px;">
+        <button id="voteResultsOkBtn" type="button" class="switch-allow-btn">Done</button>
       </div>
     </div>
   </div>
@@ -4153,10 +4165,15 @@
     const voteCloseBtn = document.getElementById("voteCloseBtn");
     const voteEntriesList = document.getElementById("voteEntriesList");
     const voteTallyBox = document.getElementById("voteTallyBox");
-    const submitVoteBtn = document.getElementById("submitVoteBtn");
     const awardVoteBtn = document.getElementById("awardVoteBtn");
+    const voteResultsBackdrop = document.getElementById("voteResultsBackdrop");
+    const voteResultsCloseBtn = document.getElementById("voteResultsCloseBtn");
+    const voteResultsOkBtn = document.getElementById("voteResultsOkBtn");
+    const voteResultsPrompt = document.getElementById("voteResultsPrompt");
+    const voteResultsList = document.getElementById("voteResultsList");
     let draftVotePicks = { 1: null, 2: null, 3: null };
     let lastAutoOpenedVoteCard = null;
+    let lastSeenVoteAwardedAt = 0;
     const playerVoteBanner = document.getElementById("playerVoteBanner");
     const playerVoteBannerText = document.getElementById("playerVoteBannerText");
     const openPlayerVoteBtn = document.getElementById("openPlayerVoteBtn");
@@ -6461,8 +6478,16 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       if (allVotedNow && voteBackdrop && voteBackdrop.classList.contains("hidden")) {
         voteBackdrop.classList.remove("hidden");
       }
+      if (votePhase && votePhase.open === false && voteBackdrop && !voteBackdrop.classList.contains("hidden")) {
+        voteBackdrop.classList.add("hidden");
+      }
       if (voteBackdrop && !voteBackdrop.classList.contains("hidden")) {
         renderVoteModal(state);
+      }
+      if (votePhase && votePhase.awarded && votePhase.awardedAt && votePhase.awardedAt !== lastSeenVoteAwardedAt) {
+        lastSeenVoteAwardedAt = votePhase.awardedAt;
+        if (voteBackdrop) voteBackdrop.classList.add("hidden");
+        renderVoteResultsModal(votePhase);
       }
 
       // Buzzer banner
@@ -7446,8 +7471,26 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
           b.textContent = isPicked ? "⭐ Best Answer (Picked)" : "⭐ Vote Best Answer";
           b.disabled = isLocked || isAwarded;
           b.addEventListener("click", () => {
-            draftVotePicks = { 1: isPicked ? null : key, 2: null, 3: null };
-            renderVoteModal(currentState);
+            if (!liveRef || !voterKey || isLocked || isAwarded) return;
+            const pickedKey = isPicked ? null : key;
+            draftVotePicks = { 1: pickedKey, 2: null, 3: null };
+            if (!pickedKey) {
+              renderVoteModal(currentState);
+              return;
+            }
+            runTransaction(gameSubRef(`votePhase/ballots/${voterKey}`), (existing) => {
+              if (existing) return; // Already submitted & locked
+              return {
+                voter: playerName || "Game Master",
+                best: pickedKey,
+                picks: { 1: pickedKey, 2: null, 3: null },
+                ts: Date.now()
+              };
+            }).then((res) => {
+              if (res && res.committed) {
+                showStatus("Vote submitted & locked!");
+              }
+            }).catch(() => {});
           });
           btns.appendChild(b);
 
@@ -7486,9 +7529,6 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
           (tallyLines.length ? tallyLines.map(l => `<div>${l}</div>`).join("") : "<div>No entries</div>");
       }
 
-      submitVoteBtn.disabled = isLocked || isAwarded || !voterKey || entries.length === 0;
-      submitVoteBtn.textContent = isAwarded ? "Voting Closed" : (isLocked ? "Vote Locked ✓" : "Submit Votes");
-
       if (isGameMaster) {
         awardVoteBtn.classList.remove("hidden");
         awardVoteBtn.disabled = isAwarded || entries.length === 0;
@@ -7496,6 +7536,37 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       } else {
         awardVoteBtn.classList.add("hidden");
       }
+    }
+
+    function renderVoteResultsModal(votePhase) {
+      if (!voteResultsBackdrop || !voteResultsList) return;
+      const results = (votePhase && votePhase.awardResults) || [];
+      if (voteResultsPrompt) {
+        voteResultsPrompt.textContent = votePhase && votePhase.prompt
+          ? `Prompt: "${votePhase.prompt}"`
+          : "Survival clock changes from this vote:";
+      }
+      voteResultsList.innerHTML = "";
+      if (!Array.isArray(results) || results.length === 0) {
+        voteResultsList.innerHTML = `<div class="gm-picker-empty">No time changes recorded.</div>`;
+      } else {
+        results.forEach((r) => {
+          const row = document.createElement("div");
+          row.className = "gm-picker-item";
+          row.style.cursor = "default";
+          const nameSpan = document.createElement("span");
+          nameSpan.textContent = `${r.name} (${r.votes || 0} vote${(r.votes || 0) === 1 ? "" : "s"})`;
+          const deltaSpan = document.createElement("span");
+          const sec = r.deltaSec || 0;
+          deltaSpan.textContent = sec > 0 ? `+${sec}s` : `${sec}s`;
+          deltaSpan.style.fontWeight = "900";
+          deltaSpan.style.color = sec > 0 ? "#34d399" : (sec < 0 ? "#fca5a5" : "#cbd5e1");
+          row.appendChild(nameSpan);
+          row.appendChild(deltaSpan);
+          voteResultsList.appendChild(row);
+        });
+      }
+      voteResultsBackdrop.classList.remove("hidden");
     }
 
     voteResponsesBtn.addEventListener("click", () => {
@@ -7527,28 +7598,6 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
       });
     });
 
-    submitVoteBtn.addEventListener("click", () => {
-      if (!liveRef) return;
-      const voterKey = playerName ? sanitizeKey(playerName) : (isGameMaster ? "_gm" : "");
-      if (!voterKey) return;
-      const ballots = (currentState && currentState.votePhase && currentState.votePhase.ballots) || {};
-      if (ballots[voterKey]) return; // Locked once submitted
-
-      runTransaction(gameSubRef(`votePhase/ballots/${voterKey}`), (existing) => {
-        if (existing) return; // Already submitted
-        return {
-          voter: playerName || "Game Master",
-          best: draftVotePicks[1] || null,
-          picks: { ...draftVotePicks },
-          ts: Date.now()
-        };
-      }).then(res => {
-        if (res && res.committed) {
-          showStatus("Votes submitted and locked!");
-        }
-      });
-    });
-
     awardVoteBtn.addEventListener("click", () => {
       if (!isGameMaster || !liveRef) return;
       const votePhase = (currentState && currentState.votePhase) || {};
@@ -7561,20 +7610,49 @@ Optional note (e.g., typo, wrong answer, bad photo):`,
         .sort((a, b) => (a[1].ts || 0) - (b[1].ts || 0));
       const { awards } = computeVoteClockAwards(entries, votePhase.ballots || {}, scoresObj);
 
-      Object.entries(awards).forEach(([key, info]) => {
-        if (!scoresObj[key]) return;
-        adjustPlayerSurvivalTime(key, info.deltaSec, true);
-      });
+      const awardResults = Object.entries(scoresObj)
+        .filter(([, v]) => v && typeof v.name === "string")
+        .map(([key, v]) => {
+          const info = awards[key];
+          const deltaSec = info ? info.deltaSec : 0;
+          const votes = info ? info.votes : 0;
+          if (deltaSec !== 0) {
+            adjustPlayerSurvivalTime(key, deltaSec, true);
+          }
+          return { key, name: v.name, votes, deltaSec };
+        })
+        .sort((a, b) => b.deltaSec - a.deltaSec || a.name.localeCompare(b.name));
+
+      const now = Date.now();
+      const promptForResults = (currentState && currentState.groupDraw && currentState.groupDraw.prompt)
+        || Object.values(responses).map(v => v && v.drawPrompt).find(Boolean)
+        || "";
 
       update(liveRef, {
         "votePhase/awarded": true,
         "votePhase/open": false,
-        updatedAt: Date.now()
+        "votePhase/awardedAt": now,
+        "votePhase/prompt": promptForResults,
+        "votePhase/awardResults": awardResults,
+        updatedAt: now
       }).then(() => {
-        voteBackdrop.classList.add("hidden");
+        if (voteBackdrop) voteBackdrop.classList.add("hidden");
+        renderVoteResultsModal({ awarded: true, awardedAt: now, prompt: promptForResults, awardResults });
         showStatus("Survival clocks updated & voting closed!");
       });
     });
+
+    if (voteResultsCloseBtn && voteResultsBackdrop) {
+      voteResultsCloseBtn.addEventListener("click", () => voteResultsBackdrop.classList.add("hidden"));
+    }
+    if (voteResultsOkBtn && voteResultsBackdrop) {
+      voteResultsOkBtn.addEventListener("click", () => voteResultsBackdrop.classList.add("hidden"));
+    }
+    if (voteResultsBackdrop) {
+      voteResultsBackdrop.addEventListener("click", (e) => {
+        if (e.target === voteResultsBackdrop) voteResultsBackdrop.classList.add("hidden");
+      });
+    }
 
     if (openPlayerVoteBtn) {
       openPlayerVoteBtn.addEventListener("click", () => {
